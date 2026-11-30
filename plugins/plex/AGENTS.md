@@ -76,7 +76,7 @@ A Home shelf is a library's first page with no filters, so a listing is the late
 
 ## Collections and playlists (2026-11-26)
 
-an earlier issue. The shape is the one Jellyfin's and Emby's box sets and playlists can take too, and needs nothing of the contract.
+an earlier issue. The shape is the one Jellyfin's and Emby's box sets and playlists take too, and needs nothing of the contract.
 
 - **Two categories after the sections, Collections and Playlists, each only where the server has one, in Browse and not on Home** (2026-11-26). The Apple TV app has no Browse, so it shows neither. The category's one filter names the list (`collection`, `playlist`), and its `init` is the list changed last (`updatedAt`), which a listing with nothing picked is too. The host keeps filters for a day, so after a list is edited Browse may open on the one it opened on before, and one deleted since is `notFound` until the filters are asked for again. No Sort: a list keeps the server's order. Not a filter on each section, whose Sort always sends a choice and would fight a collection's own order, and no section holds a playlist that spans them; not a category per list, since a server with fifty would put fifty shelves on Home.
 - **A list is never a title.** A collection as a series of its films would be one click less, but the page has no age rating of its own, so a junior profile would play a film through it that its own page refuses, and History would hold the collection. Each card is the server's own title, weighed and opened as anywhere else. So playing one does not go on to the next in the list.
@@ -126,6 +126,12 @@ The plugin still declares 23, since `episode` is a result field an older app dro
 Each version of a film carries `video`: its `Media`'s `width` and `height`, and a range from its part's video stream (`streamType` 1), `dolbyVision` where `DOVIPresent`, else `hdr10` for a `colorTrc` of `smpte2084`, `hlg` for `arib-std-b67`, and `sdr` otherwise (an SDR stream lists no `colorTrc` at all).
 An episode carries its size alone, from `allLeaves`' `Media`, which lists no streams.
 Plex names no HDR10+, so a file with it reads HDR10. Declared at 23 still.
+A version also carries `video.codec` from its `Media`'s `videoCodec`, and `audio` from its part's sound: the stream `selected`, else `default`, else the first, else what the `Media` sums up (`audioCodec`, `audioChannels`, `audioProfile`). Plex calls DTS `dca`, and DTS-HD MA its `ma` profile or `dca-ma`; it has no field for Atmos or DTS:X, so those are read from the track's own titles, and only where they are a kind of its codec. An episode's option carries the codec too, which `allLeaves`' `Media` has, and no sound; a series' page says neither. Contract 32, declared at 23 still; checked against the recorded clip (H.264, mono AAC) and hand-written answers, so the Atmos titles in particular are unconfirmed on a real server.
+
+## Cast and crew (contract 31)
+
+From the detail's `Role`, `Director` and `Writer` tags and its `studio`, which a detail sends unasked: a tag's `tag` is the name, a role's `role` the character, and a tag's `thumb`, usually an address on Plex's own image host, goes through the server's photo transcoder like a poster, so the app signs it the same way. Checked against hand-written answers only, with no real server.
+At most 50 of the cast and 10 of each other part are sent, and a title with none sends no `credits`. Declared at 23 still.
 
 ## What the device plays (2026-10-24)
 

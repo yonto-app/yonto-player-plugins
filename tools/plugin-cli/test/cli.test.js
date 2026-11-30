@@ -1039,7 +1039,7 @@ test('lint reads the XPTV loader whole: a derived contract version and no warnin
  *
  * Every other test of this mechanism hands `runDoctor` a log directly, so all of them stay
  * green with that one argument dropped. This is the argument at the one call site that
- * `AGENTS.md` says a reviewer's eye slides over because it looks like plumbing.
+ * `docs/agents/testing.md` says a reviewer's eye slides over because it looks like plumbing.
  */
 test('doctor prints what the plugin said, through the command an author actually runs', () => {
   const { stdout } = ran(['doctor', fileURLToPath(new URL('../test-plugins/says-while-reading/', import.meta.url))]);

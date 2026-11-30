@@ -583,6 +583,9 @@ test('a plugin exporting getMediaDetail may answer with a live stream, play stat
     { name: RESULT_FIELDS.EPISODE, version: 25 },
     { name: RESULT_FIELDS.STREAM_SESSION, version: 26 },
     { name: RESULT_FIELDS.VIDEO, version: 27 },
+    { name: RESULT_FIELDS.CREDITS, version: 31 },
+    { name: RESULT_FIELDS.AUDIO, version: 32 },
+    { name: RESULT_FIELDS.VIDEO_CODEC, version: 32 },
   ]);
   assert.equal(surface.required, 1);
 });

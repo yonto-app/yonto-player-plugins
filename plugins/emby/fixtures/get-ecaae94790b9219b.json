@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "https://emby.example.com/emby/Users/fixture-user-id/Items?Recursive=true&IncludeItemTypes=BoxSet%2CPlaylist&Fields=DateCreated&SortBy=SortName",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "bodyBase64": "eyJJdGVtcyI6W3siTmFtZSI6Ik5pZ2h0IEZpbG1zIiwiU2VydmVySWQiOiIxMTViMjM0OTZlNzI0MjNmYTM3YzA0ZTFiYjgwNGY5YiIsIklkIjoiNDAiLCJEYXRlQ3JlYXRlZCI6IjIwMjYtMTEtMjZUMjM6MTQ6NDMuMDAwMDAwMFoiLCJJc0ZvbGRlciI6dHJ1ZSwiVHlwZSI6IkJveFNldCIsIlVzZXJEYXRhIjp7IlBsYXliYWNrUG9zaXRpb25UaWNrcyI6MCwiUGxheUNvdW50IjowLCJJc0Zhdm9yaXRlIjpmYWxzZSwiUGxheWVkIjpmYWxzZX0sIkltYWdlVGFncyI6e30sIkJhY2tkcm9wSW1hZ2VUYWdzIjpbXX0seyJOYW1lIjoiUm9hZCBTb25ncyIsIlNlcnZlcklkIjoiMTE1YjIzNDk2ZTcyNDIzZmEzN2MwNGUxYmI4MDRmOWIiLCJJZCI6IjQyIiwiRGF0ZUNyZWF0ZWQiOiIyMDI2LTExLTI2VDIzOjE0OjQzLjAwMDAwMDBaIiwiUnVuVGltZVRpY2tzIjoxMDA4MzI2NjAsIklzRm9sZGVyIjp0cnVlLCJUeXBlIjoiUGxheWxpc3QiLCJVc2VyRGF0YSI6eyJQbGF5YmFja1Bvc2l0aW9uVGlja3MiOjAsIlBsYXlDb3VudCI6MCwiSXNGYXZvcml0ZSI6ZmFsc2UsIlBsYXllZCI6ZmFsc2V9LCJJbWFnZVRhZ3MiOnt9LCJCYWNrZHJvcEltYWdlVGFncyI6W119LHsiTmFtZSI6IldlZWtlbmQgTWl4IiwiU2VydmVySWQiOiIxMTViMjM0OTZlNzI0MjNmYTM3YzA0ZTFiYjgwNGY5YiIsIklkIjoiNDEiLCJEYXRlQ3JlYXRlZCI6IjIwMjYtMTEtMjZUMjM6MTQ6NDMuMDAwMDAwMFoiLCJSdW5UaW1lVGlja3MiOjQwMDAwMDAwMCwiSXNGb2xkZXIiOnRydWUsIlR5cGUiOiJQbGF5bGlzdCIsIlVzZXJEYXRhIjp7IlBsYXliYWNrUG9zaXRpb25UaWNrcyI6MCwiUGxheUNvdW50IjowLCJJc0Zhdm9yaXRlIjpmYWxzZSwiUGxheWVkIjpmYWxzZX0sIkltYWdlVGFncyI6e30sIkJhY2tkcm9wSW1hZ2VUYWdzIjpbXX1dLCJUb3RhbFJlY29yZENvdW50IjozfQ==",
+    "setCookie": []
+  }
+}

@@ -41,6 +41,9 @@
     "yonto.cache.get": 29,
     "yonto.cache.set": 29,
     "yonto.cache.remove": 29,
-    "getCategories.home": 30
+    "getCategories.home": 30,
+    "getMediaDetail.credits": 31,
+    "getMediaDetail.audio": 32,
+    "getMediaDetail.video.codec": 32
   }
 }

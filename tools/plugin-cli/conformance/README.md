@@ -27,7 +27,7 @@ What a plugin reads of a profile's saved values: only what its `configSchema` de
 
 The same idea for the language rather than the host API: the names a plugin may reach for without `yonto.`, recorded from the QuickJS runtime that actually runs one on a television.
 
-`core/src/androidHostTest/.../QuickJsGlobalSurfaceTest.kt` asks the device runtime for `Object.getOwnPropertyNames(globalThis)` and asserts this file, so an engine upgrade that adds or drops a global fails a test instead of drifting quietly.
+`core/src/jvmTest/kotlin/app/yonto/content/plugin/QuickJsGlobalSurfaceTest.kt` asks the device runtime for `Object.getOwnPropertyNames(globalThis)` and asserts this file, so an engine upgrade that adds or drops a global fails a test instead of drifting quietly.
 `src/engines/quickjs.js` asserts its own engine against the same file, because the WASM build of QuickJS the CLI runs is not the build `quickjs-kt` ships — so this file stopped describing what V8 had to hide and became the proof that two QuickJS builds agree.
 
 Re-record it only for a deliberate engine change, with `-Dyonto.writeGlobals=true`, and read every added and removed name before committing.

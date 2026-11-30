@@ -8,7 +8,7 @@ import { createReplayTransport } from '../src/transport/replay.js';
 import { createEngine } from '../src/engines/quickjs.js';
 import { Code } from '../src/errors.js';
 import { scratchDir } from '../src/scratch-dir.js';
-import { CONFIG, DEVICE, MOVIE_ID, PLAY_SESSION, SERIES_ID } from '../scripts/write-jellyfin-fixtures.js';
+import { BOX_SET_ID, CONFIG, DEVICE, MOVIE_ID, PLAYLIST_ID, PLAY_SESSION, SERIES_ID } from '../scripts/write-jellyfin-fixtures.js';
 
 // A fixtures-only regression test for a plugin that lives outside this package, the way
 // iyingshi.test.js is: plugins/jellyfin is otherwise only exercised by `doctor --replay`,
@@ -42,10 +42,14 @@ function engine(answer = () => null) {
   return { engine: createEngine({ dir, host }), requests: host.requests, sent };
 }
 
-test('only movie and tv show libraries become categories', async () => {
+test('only movie and tv show libraries become categories, with the server\'s collections and playlists after them', async () => {
   const categories = await engine().engine.call('getCategories', []);
 
-  assert.deepEqual(categories.map((c) => c.id), ['lib-movies', 'lib-shows']);
+  assert.deepEqual(categories.map((c) => c.id), ['lib-movies', 'lib-shows', 'collections', 'playlists']);
+  assert.deepEqual(categories.slice(2), [
+    { id: 'collections', name: 'Collections', home: false },
+    { id: 'playlists', name: 'Playlists', home: false },
+  ]);
   assert.ok(categories[0].thumbnailUrl.includes('/Items/lib-movies/Images/Primary'));
 });
 
@@ -96,7 +100,7 @@ test('a movie has one Play option, a track the direct-play endpoint redeems when
   const detail = await e.call('getMediaDetail', [MOVIE_ID]);
 
   assert.equal(detail.type, 'MOVIE');
-  assert.deepEqual(detail.playbackOptions, [{ label: 'Play', id: MOVIE_ID, track: MOVIE_ID, video: { width: 3840, height: 1606, range: 'dolbyVision' } }]);
+  assert.deepEqual(detail.playbackOptions, [{ label: 'Play', id: MOVIE_ID, track: MOVIE_ID, video: { width: 3840, height: 1606, range: 'dolbyVision', codec: 'hevc' } }]);
   assert.equal(requests.some((r) => r.url.includes('/MediaSegments/')), false, 'a detail asks for no stream');
 
   const stream = await e.call('getStream', [MOVIE_ID]);
@@ -370,4 +374,210 @@ test('each range type Jellyfin names becomes the contract\'s, and one it does no
     await Promise.all(['SDR', 'HDR10', 'HDR10Plus', 'HLG', 'DOVI', 'DOVIWithHDR10', 'DOVIWithHLG', 'DOVIWithSDR', 'Unknown'].map(rangeFor)),
     ['sdr', 'hdr10', 'hdr10plus', 'hlg', 'dolbyVision', 'dolbyVision', 'dolbyVision', 'dolbyVision', undefined],
   );
+});
+
+// Box sets and playlists: the fixtures in the shape a 12.4 server lists them, and scripted servers for the rest.
+test('a box set and a video playlist are picked by name, and each lists its titles in the server\'s order', async () => {
+  const { engine: e } = engine();
+
+  assert.deepEqual(await e.call('getFilters', ['collections']), [
+    { id: 'collection', name: 'Collection', options: [{ id: BOX_SET_ID, name: 'Night Films' }], init: BOX_SET_ID },
+  ]);
+  assert.deepEqual(await e.call('getFilters', ['playlists']), [
+    { id: 'playlist', name: 'Playlist', options: [{ id: PLAYLIST_ID, name: 'Weekend Mix' }], init: PLAYLIST_ID },
+  ]);
+  const boxSet = await e.call('getMediaList', ['collections', { page: 1, filters: { collection: BOX_SET_ID } }]);
+  assert.deepEqual(boxSet.map((item) => item.title), ['Big Buck Bunny', 'The Boy in the Plastic Bubble']);
+  const playlist = await e.call('getMediaList', ['playlists', { page: 1 }]);
+  assert.deepEqual(playlist.map((item) => [item.id, item.type]), [[SERIES_ID, 'SERIES'], [MOVIE_ID, 'MOVIE'], ['m2', 'MOVIE']]);
+});
+
+test('a title in a list is the card the library shows, and an episode is its series as the library lists it', async () => {
+  const { engine: e } = engine();
+  const [series, film] = await e.call('getMediaList', ['playlists', { page: 1, filters: { playlist: PLAYLIST_ID } }]);
+  const library = await e.call('getMediaList', ['lib-movies', { page: 1, filters: {} }]);
+
+  assert.deepEqual(film, library.find((item) => item.id === MOVIE_ID));
+  assert.deepEqual(series, library.find((item) => item.id === SERIES_ID));
+});
+
+const listing = (items, extra = {}) => answered({ Items: items, TotalRecordCount: items.length, StartIndex: 0, ...extra });
+const isListsAsk = (url) => /IncludeItemTypes=[^&]*(BoxSet|Playlist)/.test(url);
+
+/** A server whose lists are [lists] and whose list `7` holds [held], each page cut from it as a server would. */
+function curated({ lists = [{ Id: '7', Name: 'Mix', Type: 'Playlist', MediaType: 'Video', ChildCount: 1 }], held = [], series = [], failLists = false, ignoresPaging = false, counted = true } = {}) {
+  return engine((req) => {
+    const { searchParams } = new URL(req.url);
+    if (isListsAsk(req.url)) {
+      if (failLists) return { status: 500, headers: {}, bodyBase64: '' };
+      const types = searchParams.get('IncludeItemTypes').split(',');
+      return listing(lists.filter((list) => types.includes(list.Type)));
+    }
+    if (searchParams.get('ParentId') === '7' || lists.some((list) => list.Id === searchParams.get('ParentId'))) {
+      const start = ignoresPaging ? 0 : Number(searchParams.get('StartIndex'));
+      const page = ignoresPaging ? held : held.slice(start, start + Number(searchParams.get('Limit')));
+      return answered({ Items: page, StartIndex: start, ...(counted ? { TotalRecordCount: held.length } : {}) });
+    }
+    if (searchParams.has('Ids')) return listing(series.filter((item) => searchParams.get('Ids').split(',').includes(item.Id)));
+    return null;
+  });
+}
+
+test('a server with no box set and no playlist lists its libraries alone', async () => {
+  const { engine: e } = curated({ lists: [] });
+
+  assert.deepEqual((await e.call('getCategories', [])).map((c) => c.id), ['lib-movies', 'lib-shows']);
+  assert.deepEqual(await e.call('getFilters', ['collections']), []);
+  assert.deepEqual(await e.call('getFilters', ['playlists']), []);
+  assert.deepEqual(await e.call('getMediaList', ['collections', { page: 1 }]), []);
+  assert.deepEqual(await e.call('getMediaList', ['playlists', { page: 1 }]), []);
+});
+
+test('lists the server cannot give leave the libraries as they were', async () => {
+  const { engine: e } = curated({ failLists: true });
+
+  assert.deepEqual((await e.call('getCategories', [])).map((c) => c.id), ['lib-movies', 'lib-shows']);
+});
+
+test('a music playlist and an empty one are not offered, and nor is a category with only those', async () => {
+  const { engine: e } = curated({
+    lists: [
+      { Id: '1', Name: 'Road Songs', Type: 'Playlist', MediaType: 'Audio', ChildCount: 9 },
+      { Id: '2', Name: 'Emptied', Type: 'Playlist', MediaType: 'Video', ChildCount: 0 },
+      { Id: '3', Name: 'Noir', Type: 'BoxSet', MediaType: 'Unknown' },
+    ],
+  });
+
+  assert.deepEqual((await e.call('getCategories', [])).map((c) => c.id), ['lib-movies', 'lib-shows', 'collections']);
+  assert.deepEqual(await e.call('getFilters', ['playlists']), []);
+});
+
+test('a list opens on the one made or added to last', async () => {
+  const lists = [
+    { Id: '1', Name: 'Older', Type: 'BoxSet', DateCreated: '2026-01-02T00:00:00.0000000Z', DateLastMediaAdded: '0001-01-01T00:00:00.0000000Z' },
+    { Id: '2', Name: 'Added to', Type: 'BoxSet', DateCreated: '2025-01-01T00:00:00.0000000Z', DateLastMediaAdded: '2026-03-01T00:00:00.0000000Z' },
+    { Id: '3', Name: 'Undated', Type: 'BoxSet' },
+  ];
+  const { engine: e, sent } = curated({ lists });
+  const [{ init, options }] = await e.call('getFilters', ['collections']);
+  await e.call('getMediaList', ['collections', { page: 1 }]);
+
+  assert.equal(init, '2');
+  assert.deepEqual(options.map((o) => o.id), ['1', '2', '3']);
+  assert.ok(sent.some((r) => r.url.includes('ParentId=2&')), 'a listing with nothing picked is the list it opens on');
+});
+
+const film = (id) => ({ Id: id, Name: `Film ${id}`, Type: 'Movie' });
+const episodeOf = (seriesId, id) => ({ Id: id, Name: `Episode ${id}`, Type: 'Episode', SeriesId: seriesId, SeriesName: `Show ${seriesId}` });
+const show = (id, extra = {}) => ({ Id: id, Name: `Show ${id}`, Type: 'Series', OfficialRating: 'TV-MA', ...extra });
+
+test('an episode or a season is its series once, with the series\' own rating, and what is not a video is dropped', async () => {
+  const held = [
+    episodeOf('s9', 'e1'), film('f1'), { Id: 'season', Name: 'Season 2', Type: 'Season', SeriesId: 's9' },
+    episodeOf('s9', 'e2'), { Id: 'a1', Name: 'Track', Type: 'Audio' }, { Id: 'v1', Name: 'Home video', Type: 'Video' },
+    episodeOf('hidden', 'e3'), { Id: 'orphan', Name: 'No series', Type: 'Episode' },
+  ];
+  const { engine: e, sent } = curated({ held, series: [show('s9')] });
+  const items = await e.call('getMediaList', ['playlists', { page: 1, filters: { playlist: '7' } }]);
+
+  assert.deepEqual(items.map((item) => [item.id, item.type, item.rating]), [
+    ['s9', 'SERIES', 'TV-MA'], ['f1', 'MOVIE', undefined], ['v1', 'MOVIE', undefined],
+  ]);
+  const asked = sent.filter((r) => r.url.includes('Ids='));
+  assert.equal(asked.length, 1);
+  assert.ok(asked[0].url.includes('Ids=s9%2Chidden&'), 'each series is asked for once');
+});
+
+test('series are asked for forty at a time, so the address stays short enough for any server', async () => {
+  const held = Array.from({ length: 85 }, (_, i) => episodeOf(`s${i}`, `e${i}`));
+  const { engine: e, sent } = curated({ held, series: held.map((episode) => show(episode.SeriesId)) });
+  const items = await e.call('getMediaList', ['playlists', { page: 1, filters: { playlist: '7' } }]);
+
+  assert.equal(items.length, 85);
+  assert.deepEqual(items.slice(0, 3).map((item) => item.id), ['s0', 's1', 's2']);
+  assert.deepEqual(sent.filter((r) => r.url.includes('Ids=')).map((r) => new URL(r.url).searchParams.get('Ids').split(',').length), [40, 40, 5]);
+});
+
+test('a list past one page pages, and a page that would only repeat a series reads on to something new', async () => {
+  const held = [
+    ...Array.from({ length: 499 }, (_, i) => film(`f${i}`)), episodeOf('s1', 'e0'),
+    ...Array.from({ length: 500 }, (_, i) => episodeOf('s1', `e${i + 1}`)),
+    film('last'),
+  ];
+  const { engine: e, sent } = curated({ held, series: [show('s1')] });
+  const page = async (number) => (await e.call('getMediaList', ['playlists', { page: number, filters: { playlist: '7' } }])).map((item) => item.id);
+
+  assert.equal((await page(1)).length, 500);
+  assert.deepEqual(await page(2), ['last']);
+  assert.deepEqual(await page(3), []);
+  assert.deepEqual(sent.filter((r) => r.url.includes('ParentId=7')).map((r) => new URL(r.url).searchParams.get('StartIndex')), ['0', '500', '1000']);
+});
+
+test('a page asked for out of turn is walked to from the start, so it holds what that page would', async () => {
+  const held = [...Array.from({ length: 500 }, (_, i) => film(`f${i}`)), film('second')];
+  const { engine: e } = curated({ held });
+
+  const second = await e.call('getMediaList', ['playlists', { page: 2, filters: { playlist: '7' } }]);
+  const first = await e.call('getMediaList', ['playlists', { page: 1, filters: { playlist: '7' } }]);
+  assert.deepEqual(second.map((item) => item.id), ['second']);
+  assert.equal(first.length, 500);
+});
+
+test('a server that ignores the paging answers the whole list at once, and the list ends at its count', async () => {
+  const { engine: e, sent } = curated({ held: Array.from({ length: 600 }, (_, i) => film(`f${i}`)), ignoresPaging: true });
+  const page = (number) => e.call('getMediaList', ['playlists', { page: number, filters: { playlist: '7' } }]);
+
+  assert.equal((await page(1)).length, 600);
+  assert.deepEqual(await page(2), []);
+  assert.equal(sent.filter((r) => r.url.includes('ParentId=7')).length, 1);
+});
+
+test('a server that ignores the paging and sends no count is read until it repeats a page', async () => {
+  const held = Array.from({ length: 500 }, (_, i) => film(`f${i}`));
+  const { engine: e, sent } = curated({ held, ignoresPaging: true, counted: false });
+  const page = (number) => e.call('getMediaList', ['playlists', { page: number, filters: { playlist: '7' } }]);
+
+  assert.equal((await page(1)).length, 500);
+  assert.deepEqual(await page(2), []);
+  assert.deepEqual(await page(3), []);
+  assert.equal(sent.filter((r) => r.url.includes('ParentId=7')).length, 2);
+});
+
+test('a series asked for by id that comes back as something else is dropped, not shown as a series', async () => {
+  const { engine: e } = curated({ held: [episodeOf('s9', 'e1'), film('f1')], series: [{ ...film('s9') }] });
+
+  assert.deepEqual((await e.call('getMediaList', ['playlists', { page: 1, filters: { playlist: '7' } }])).map((item) => item.id), ['f1']);
+});
+
+test('a title passes its cast as billed with roles and photos, its directors, writers and studios, and no composer', async () => {
+  const { engine: e, requests } = engine();
+  const detail = await e.call('getMediaDetail', [MOVIE_ID]);
+
+  assert.ok(requests[0].url.includes('People%2CStudios'), requests[0].url);
+  assert.equal(detail.credits.cast[0].name, 'John Travolta');
+  assert.equal(detail.credits.cast[0].role, 'Tod Lubitch');
+  assert.match(detail.credits.cast[0].photoUrl, /\/Items\/p1\/Images\/Primary\?tag=pt1&maxWidth=240&quality=90$/);
+  assert.deepEqual(detail.credits.cast[1], { name: "Glynnis O'Connor", role: 'Gina Biggs' });
+  assert.equal(detail.credits.directors.length, 1);
+  assert.match(detail.credits.directors[0].photoUrl, /\/Items\/p3\/Images\/Primary\?tag=pt3&/);
+  assert.deepEqual([detail.credits.directors[0].name, detail.credits.writers, detail.credits.studios], ['Randal Kleiser', [{ name: 'Douglas Day Stewart' }], ['Spelling-Goldberg Productions']]);
+});
+
+test('a film says its codec and its default sound, Jellyfin\'s spatial format or the profile saying what it is beyond its codec', async () => {
+  const soundOf = async (MediaStreams) => {
+    const film = { Id: 'f', Name: 'Film', Type: 'Movie', MediaStreams };
+    const transport = { async request() { return { status: 200, headers: {}, bodyBase64: Buffer.from(JSON.stringify(film)).toString('base64') }; } };
+    const host = createHost({ pluginDir: dir, manifest: loadManifest(dir), config: CONFIG, transport, storeDir: scratchDir('lp-jellyfin-') });
+    return (await createEngine({ dir, host }).call('getMediaDetail', ['f'])).playbackOptions[0];
+  };
+  const film = await soundOf([
+    { Type: 'Video', Codec: 'av1', Width: 1920, Height: 1080 },
+    { Type: 'Audio', Codec: 'aac', Channels: 2 },
+    { Type: 'Audio', Codec: 'dts', Channels: 8, IsDefault: true, Profile: 'DTS-HD MA', AudioSpatialFormat: 'DTSX' },
+  ]);
+
+  assert.equal(film.video.codec, 'av1');
+  assert.deepEqual(film.audio, { codec: 'dts', channels: 8, variant: 'dtsX' });
+  assert.deepEqual((await soundOf([{ Type: 'Audio', Codec: 'truehd', Channels: 8, AudioSpatialFormat: 'DolbyAtmos' }])).audio, { codec: 'truehd', channels: 8, variant: 'atmos' });
+  assert.equal((await soundOf([{ Type: 'Video', Codec: 'mpeg2video', Width: 720, Height: 576 }])).video.codec, undefined);
 });

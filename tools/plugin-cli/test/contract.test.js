@@ -254,3 +254,31 @@ test('an empty page is as empty as an empty array, however it is wrapped', () =>
   assert.equal(isEmptyResult('getMediaList', { items: [], nextCursor: 'c2' }), true);
   assert.equal(isEmptyResult('getMediaList', { items: [{ id: '1', title: 'x' }] }), false);
 });
+
+test('a title\'s credits are names, a cast member\'s photo a web address, within the contract\'s bounds', () => {
+  const detail = (credits) => validateResult('getMediaDetail', { id: 'm', title: 'Film', playbackOptions: [], credits }).valid;
+  const actor = (i) => ({ name: `Actor ${i}` });
+
+  assert.equal(detail({ cast: [{ name: 'Emma', role: 'Bunny', photoUrl: 'https://x/y.jpg' }], directors: [{ name: 'A', photoUrl: 'https://x/a.jpg' }], writers: [{ name: 'B' }], studios: ['C'] }), true);
+  assert.equal(detail({}), true);
+  assert.equal(detail({ cast: [{ role: 'Bunny' }] }), false, 'a cast member needs a name');
+  assert.equal(detail({ cast: [{ name: 'Emma', photoUrl: 'file:///etc/passwd' }] }), false);
+  assert.equal(detail({ directors: [{ name: ' ' }] }), false);
+  assert.equal(detail({ directors: [{ name: 'x'.repeat(201) }] }), false);
+  assert.equal(detail({ directors: ['A'] }), false, 'a director is a person, not a name');
+  assert.equal(detail({ writers: [{ name: 'B', photoUrl: 'ftp://x/b.jpg' }] }), false);
+  assert.equal(detail({ cast: Array.from({ length: 51 }, (_, i) => actor(i)) }), false);
+  assert.equal(detail({ studios: Array.from({ length: 11 }, (_, i) => `S${i}`) }), false);
+});
+
+test('an option\'s sound and codec are the contract\'s names within its bounds', () => {
+  const option = (extra) => validateResult('getMediaDetail', { id: 'm', title: 'Film', playbackOptions: [{ label: 'Play', track: 'm', ...extra }] }).valid;
+
+  assert.equal(option({ video: { codec: 'hevc' }, audio: { codec: 'truehd', channels: 8, variant: 'atmos' } }), true);
+  assert.equal(option({ audio: {} }), true);
+  assert.equal(option({ video: { codec: 'mpeg2video' } }), false);
+  assert.equal(option({ audio: { codec: 'dca' } }), false);
+  assert.equal(option({ audio: { channels: 0 } }), false);
+  assert.equal(option({ audio: { channels: 33 } }), false);
+  assert.equal(option({ audio: { variant: 'imax' } }), false);
+});

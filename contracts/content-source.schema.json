@@ -161,7 +161,17 @@
           "properties": {
             "width": { "type": "integer", "minimum": 1, "maximum": 16384 },
             "height": { "type": "integer", "minimum": 1, "maximum": 16384 },
-            "range": { "enum": ["sdr", "hdr10", "hdr10plus", "hlg", "dolbyVision"] }
+            "range": { "enum": ["sdr", "hdr10", "hdr10plus", "hlg", "dolbyVision"] },
+            "codec": { "enum": ["h264", "hevc", "vp9", "av1"], "$comment": "Contract 32, a deviceProfile's video names." }
+          }
+        },
+        "audio": {
+          "type": "object",
+          "$comment": "Contract 32: the copy's default sound as stored, for the title page to say (Dolby Atmos, DTS-HD MA 5.1). Each field is optional; a host drops a codec or variant it does not know, a variant that is no kind of the codec, and channels outside the bounds, keeping the rest.",
+          "properties": {
+            "codec": { "enum": ["aac", "mp3", "ac3", "eac3", "dts", "truehd", "flac", "opus", "vorbis", "alac", "wma"] },
+            "channels": { "type": "integer", "minimum": 1, "maximum": 32 },
+            "variant": { "enum": ["dtsHdMa", "dtsX", "atmos"] }
           }
         }
       },
@@ -181,10 +191,41 @@
         "ids": { "$ref": "#/$defs/ids" },
         "genres": { "type": "array", "items": { "type": "string" } },
         "synopsis": { "type": "string" },
+        "credits": {
+          "type": "object",
+          "$comment": "Who made the title, as the source lists them, for its page (contract 31): the cast with their roles, the directors and writers, each with a picture where the source has one, and the studios' names. Each part is optional. A host keeps the first 50 of the cast and 10 of each other part, and drops a blank or too-long name and a photoUrl that is not http or https, keeping the rest.",
+          "properties": {
+            "cast": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                  "name": { "$ref": "#/$defs/creditName" },
+                  "role": { "$ref": "#/$defs/creditName" },
+                  "photoUrl": { "type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://" }
+                }
+              }
+            },
+            "directors": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/creditPerson" } },
+            "writers": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/creditPerson" } },
+            "studios": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/creditName" } }
+          }
+        },
         "played": { "type": "boolean" },
         "position": { "type": "number", "minimum": 0 },
         "playedAt": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[+-][0-9]{2}:[0-9]{2})$" },
         "playbackOptions": { "type": "array", "items": { "$ref": "#/$defs/playbackOption" } }
+      }
+    },
+    "creditName": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S" },
+    "creditPerson": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "$ref": "#/$defs/creditName" },
+        "photoUrl": { "type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://" }
       }
     },
     "health": {

@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "https://jellyfin.example.com/Users/fixture-user-id/Items?Recursive=true&IncludeItemTypes=BoxSet&Fields=DateCreated%2CDateLastMediaAdded&SortBy=SortName",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "bodyBase64": "eyJJdGVtcyI6W3siSWQiOiJiMGM1ZTdmMWEyZDM0ZTU2YjdjOGQ5ZTBmMWEyYjNjNCIsIk5hbWUiOiJOaWdodCBGaWxtcyIsIlR5cGUiOiJCb3hTZXQiLCJJc0ZvbGRlciI6dHJ1ZSwiRGF0ZUNyZWF0ZWQiOiIyMDI2LTExLTI2VDIzOjEzOjQ5LjAwMDAwMDBaIiwiRGF0ZUxhc3RNZWRpYUFkZGVkIjoiMDAwMS0wMS0wMVQwMDowMDowMC4wMDAwMDAwWiIsIk1lZGlhVHlwZSI6IlVua25vd24iLCJEaXNwbGF5T3JkZXIiOiJQcmVtaWVyZURhdGUifV0sIlRvdGFsUmVjb3JkQ291bnQiOjEsIlN0YXJ0SW5kZXgiOjB9",
+    "setCookie": []
+  }
+}

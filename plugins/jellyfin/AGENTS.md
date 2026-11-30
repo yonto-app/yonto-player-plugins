@@ -3,7 +3,7 @@
 [Jellyfin](https://jellyfin.org) is a self-hosted media server with a documented REST API.
 Unlike the site scrapers in this directory, nothing here is read against anyone's will and nothing is expected to change overnight: the server is the viewer's own, its API is versioned, and a field is far likelier to be added than renamed.
 
-This plugin is a port of `app/src/main/kotlin/app/yonto/content/adapters/jellyfin/`, which the Android app deleted when it moved this source to a plugin.
+This plugin is a port of the Android app's own Kotlin Jellyfin adapter, deleted when the source moved to a plugin.
 That adapter had no `AGENTS.md`; its knowledge lived in comments, and this file is where that knowledge went.
 Field names and shapes below were verified against a live Jellyfin 12.x server, not read off documentation.
 
@@ -82,9 +82,9 @@ Emby does the same, and `tools/plugin-cli/test/default-port.test.js` holds both.
 
 | Method | Jellyfin call |
 |---|---|
-| `getCategories` | `GET /Users/{userId}/Views`, kept to `CollectionType` of `movies` or `tvshows` |
-| `getFilters` | `GET /Items/Filters?UserId&ParentId&IncludeItemTypes`, then a static Sort group |
-| `getMediaList` | `GET /Users/{userId}/Items?ParentId&Recursive&IncludeItemTypes&SortBy&SortOrder`, the sort `DateLastContentAdded,DateCreated` descending unless another is picked; the latest first page also reads the library's newest episodes (`IncludeItemTypes=Episode&SortBy=DateCreated`) and their series by `Ids` |
+| `getCategories` | `GET /Users/{userId}/Views`, kept to `CollectionType` of `movies` or `tvshows`, then `GET /Users/{userId}/Items?Recursive&IncludeItemTypes=BoxSet,Playlist` for Collections and Playlists |
+| `getFilters` | `GET /Items/Filters?UserId&ParentId&IncludeItemTypes`, then a static Sort group; for Collections or Playlists, the lists of that type as one filter |
+| `getMediaList` | `GET /Users/{userId}/Items?ParentId&Recursive&IncludeItemTypes&SortBy&SortOrder`, the sort `DateLastContentAdded,DateCreated` descending unless another is picked; the latest first page also reads the library's newest episodes (`IncludeItemTypes=Episode&SortBy=DateCreated`) and their series by `Ids`; a list is `?ParentId={list}` with no sort, and its episodes' series by `Ids` |
 | `getMediaDetail` | `GET /Users/{userId}/Items/{id}`, then `?ParentId={id}&IncludeItemTypes=Episode` for a series; a film's one option and each episode a `track` |
 | `getStream` | `GET /Users/{userId}/Items/{id}?Fields=MediaStreams` of the film or episode, for its stream and subtitle files, then, with what the device plays, `POST /Items/{id}/PlaybackInfo?UserId` for the server's decision, then `GET /MediaSegments/{id}` for its segments |
 | `search` | `GET /Users/{userId}/Items?searchTerm&Recursive` |
@@ -104,6 +104,24 @@ A Home shelf is a library's first page with no filters, so a listing is the late
 Jellyfin sets a series' `DateLastMediaAdded` when the series is first added and never again: on 10.10.7 a third episode left it where it was, while the server's own `Items/Latest` put the series first (a known gap, features.jellyfin.org posts/3236).
 So the latest first page reads the library's 200 newest episodes (`IsMissing=false`, since a placeholder for a missing episode is no arrival), takes their first 40 series in that order (an `Ids` list a server's request line holds), asks for those with the listing's own type, genre and year so a filter still holds, and puts them ahead of the rest; a lead that fails is dropped and the page is the server's order. A film library is asked too, since a listing does not know its library's type, and answers with nothing; `Items/Latest` itself answers a bare array and an episode where a series had one new, which is why it is not read.
 Browse drops a title a later page repeats, so page 2 needs no such lead.
+
+## Box sets and playlists (2026-11-27)
+
+an earlier issue, in the shape `plugins/plex/AGENTS.md`'s *Collections and playlists* gives the reasons for: Collections and Playlists after the libraries, each only where the server has one, `home: false`, one filter naming the list (`collection`, `playlist`), no Sort, and each card the library's own title.
+Emby's is the same code (`plugins/emby/AGENTS.md`).
+
+Measured on Jellyfin 12.4 in Docker (2026-11-27), with two box sets (films, and two series one of which went in as an episode), a playlist of two films and three episodes of two series, and a music playlist:
+
+- `Views` lists a `boxsets` and a `playlists` view once there is one; they stay out of the libraries. The lists themselves are `Users/{userId}/Items?Recursive=true&IncludeItemTypes=BoxSet,Playlist`, `SortBy=SortName` for the filter's order.
+- **A playlist says what it holds unasked**: `MediaType` is `Video` or `Audio`, and `ChildCount` is there too. A box set sends `MediaType: Unknown` and no count. So a music playlist and an empty one are not offered, and a box set always is.
+- **`ChildCount` is not asked for.** It is counted per list, and on the shared Emby test server it took a list of 87 box sets from 0.5 s to 10 s; an empty box set lists nothing, which is the cost.
+- **Nothing dates a change to a box set**: adding a film to one left `DateCreated` and `DateLastMediaAdded` (`0001-01-01`) as they were. A playlist's `DateLastMediaAdded` is set as titles go in. So `init` is the list made or added to last, the later of the two dates (ISO strings, compared as text).
+- **`Users/{userId}/Items?ParentId={list}` with no `SortBy` is the server's order**: a box set's `DisplayOrder` (`PremiereDate`, so by year) and a playlist's own, the same order `/Playlists/{id}/Items` answers. `StartIndex`, `Limit` and `TotalRecordCount` page it like a library.
+- **An episode or a season is its series**, once, where the list first has it (`SeriesId`), and the series is asked for by `Ids`, 40 at a time, with the listing's own fields, so its card is the library's, rating and all: an episode carries no `OfficialRating` of its own (none had one here), so a card built from it would be unrated in a junior profile. A series the account cannot see is not answered and is dropped, as is anything `Ids` answers that is not a series. `Movie` and `Video` are films; anything else (`Audio`, a `MusicVideo`, a folder) is dropped.
+- A page that would only repeat a series reads on, and a page asked out of turn is walked to from the start (`curatedPage`, `lastWalk`, as Plex's). The list ends at `TotalRecordCount`, so a server that ignores the paging and sends it all at once is read once; without a count it ends at a page that is not full or that repeats the one before, which a server ignoring `StartIndex` would send forever.
+- The lists are asked after `Views`, and a failure leaves the libraries as they are.
+
+Not seen: a list past 500 titles, a playlist another user shared, and an account with parental controls, which the tests and the app's own rules cover.
 
 ## Play state (contract 23)
 
@@ -162,6 +180,12 @@ A film's option carries `video` from its video stream in the detail's `MediaStre
 An episode carries its size alone: the listing asks `Fields=Width,Height`, which Jellyfin 10.10.7 answers on each item, and never `MediaStreams`, which would weigh every open of the show; its range is only in its own streams.
 Declared at 23 still, since `video` is a result field an older app drops.
 The fixtures' film is a 3840x1606 `DOVIWithHDR10` stream and the episodes 1080p and 4K, written into `write-jellyfin-fixtures.js`.
+A film's option also carries `video.codec` from its video stream's `Codec` (`h264`, `hevc`, `vp9` or `av1`), and `audio` from its sound: the stream `IsDefault`, else the first, its `Codec` and `Channels`, and what it is beyond its codec from `AudioSpatialFormat` (`DolbyAtmos`, `DTSX`, Jellyfin 10.10) or its FFmpeg `Profile` (`… + Dolby Atmos`, `DTS:X`, `DTS-HD MA`) where that is a kind of its codec. An episode says neither. Contract 32, declared at 23 still; checked against hand-written answers only.
+
+## Cast and crew (contract 31)
+
+From the detail's `People` and `Studios`, asked for in `Fields`: an `Actor` or `GuestStar` is the cast, in the server's order, with `Role` as the role and the person's `Primary` image by its tag as the photo, which the app asks with `getImageHeaders()` like a poster; a `Director` and a `Writer` are the crew, each with their picture the same way, and a producer or composer is left out. The fixtures' film has two actors, a director, a writer, a composer and a studio, written into `write-jellyfin-fixtures.js`.
+At most 50 of the cast and 10 of each other part are sent, and a title with none sends no `credits`. Declared at 23 still.
 
 ## What the device plays (2026-10-24)
 
@@ -186,6 +210,8 @@ They are not recorded from a server in this repository, because there is none.
 The movie's `UserData` is a played mark with a date, the first episode's a resume point half way in (750 s), and the series has none, so one fixture set holds all three cases the plugin reads; the Resume list is the half-watched episode.
 The film's own answer carries four subtitle streams in the shape 12.2 answers with (a default SubRip, a SAMI, a PGS file and a track inside the file), and each episode's its streams: a forced ASS for the first, none for the second.
 The `PlaybackInfo` answers are the server's decisions for `DEVICE`, a 1080p SDR television: the film is converted, with a key the server wrote into its address; the first episode plays as stored; the second episode's answer is a 500. Two stop reports follow, with and without the film's `session`.
+
+The box set, the two playlists (one of music) and what the video one holds are in the shape 12.4 lists them, the fields this plugin does not read left out.
 
 Regenerate them with `node tools/plugin-cli/scripts/write-jellyfin-fixtures.js` after changing a URL this plugin builds — fixture identity is `sha256(url + "\n" + body)`, so a changed query parameter orphans its fixture and the replay transport will report a miss rather than silently serving the old one.
 

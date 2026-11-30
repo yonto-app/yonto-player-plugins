@@ -123,6 +123,12 @@ Full detail for one title, including how to play it.
   "ids": { "tmdb": "10378", "imdb": "tt1254207" },
   "genres": ["Animation", "Comedy"],
   "synopsis": "A giant rabbit deals with three bullying rodents.",
+  "credits": {
+    "cast": [{ "name": "Jan Morgenstern", "role": "Bunny", "photoUrl": "https://.../person.jpg" }],
+    "directors": [{ "name": "Sacha Goedegebure", "photoUrl": "https://.../person.jpg" }],
+    "writers": [{ "name": "Sacha Goedegebure" }],
+    "studios": ["Blender Institute"]
+  },
   "playbackOptions": [
     {
       "label": "Play",
@@ -209,12 +215,33 @@ by the host's own parser and cannot be.
   a plugin sends only what its source says (a series' episodes their size, say,
   where only the episode's own streams carry its range). A size outside the
   bounds or a range the app does not know is dropped, keeping the rest.
+  Since contract 32 it may also say `codec`, one of `h264`, `hevc`, `vp9` and
+  `av1` (a `deviceProfile`'s names), which a film's page says beside them (HEVC).
+- `audio` (optional, contract 32) is the copy's default sound as stored: `codec`,
+  one of `aac`, `mp3`, `ac3`, `eac3`, `dts`, `truehd`, `flac`, `opus`,
+  `vorbis`, `alac` and `wma`, `channels` (1 to 32), and
+  `variant`, the most it is beyond its codec: `dtsHdMa` or `dtsX` for `dts`,
+  `atmos` for `truehd` or `eac3`. Each is optional, but a `variant` is read only
+  beside the `codec` it is a kind of. A film's page says it after
+  the picture (Dolby Atmos, DTS-HD MA 5.1, TrueHD 7.1); a series' page says
+  none. A codec or variant the app does not know, a variant that is no kind of
+  the codec, and channels outside the bounds are dropped, keeping the rest.
 - `id` (optional, contract 23) is the server's own id for the option, 1 to 512
   characters, opaque to the host and sent back as it is in a playback report
   (see *Play state and subtitles*). It is not the option's identity in the host:
   saved places do not move when a source starts sending it.
 - `played`, `position` and `playedAt` (optional, contract 23) are what the server
   says about the viewer's place in the option, as on the title below.
+- `credits` (optional, contract 31) is who made the title, as the source lists
+  them, for its page: `cast`, each `{ name, role?, photoUrl? }` in billing order,
+  `role` the character played and `photoUrl` a picture of them fetched like a
+  poster; `directors` and `writers`, each `{ name, photoUrl? }`; and `studios`,
+  names. Each part is optional. The page shows the cast and then the directors
+  and writers in one row under the plot, and the studios with the title's facts.
+  A host keeps the first 50 of the cast and the first 10 of each other part,
+  drops a name that is blank or over 200 characters (a person with it) and
+  a `photoUrl` that is not an http or https URL, keeping the rest. A page the
+  source gives no credits may still show what the online lookup found.
 - `404` if `mediaId` does not exist.
 
 ### `GET /v1/search?q=<query>`
@@ -847,7 +874,7 @@ It probes no library, fetches no library's code and compiles nothing.
 
 Two reasons, and the second is the hard one.
 A host runs `checkHealth` on **every** switchable profile when a viewer opens Settings, a few
-at a time and each building its own runtime (`MainViewModel.probe`), so whatever this costs
+at a time and each building its own runtime (`SourceChecks.probe`), so whatever this costs
 every source pays on a screen a viewer opens casually — and a slow one holds up the sources
 queued behind it.
 And whether a given library is up is `available`'s business, which is one request per
@@ -2403,7 +2430,7 @@ earlier version may call `lantern` and would die at its first call, so every hos
 manifest declaring less than 21 (`oldest` in `contract-versions.json`) rather than run it, and
 every plugin declares 21. The versions above say when each piece of surface arrived; a plugin
 declares one of them again only once it needs something that arrived after 21 (version 22's `live`,
-version 23's play state and `subtitles`, version 24's `segments`, version 25's `episode`, version 26's `session` and version 27's `video` are result fields a plugin may send without declaring them, version 28's `noSearch` is the first code since, version 29's `yonto.cache` the first host functions, and version 30's `home` a result field again).
+version 23's play state and `subtitles`, version 24's `segments`, version 25's `episode`, version 26's `session` and version 27's `video` are result fields a plugin may send without declaring them, version 28's `noSearch` is the first code since, version 29's `yonto.cache` the first host functions, and version 30's `home`, version 31's `credits` and version 32's `audio` and `video.codec` result fields again).
 
 **Version 22** added `live` on a stream: a stream with no end, a television channel.
 A host never saves a place in one or marks it finished, draws no timeline or speed, and starts it
@@ -2448,6 +2475,14 @@ A plugin that calls it on an older app passes the gate and dies at the first cal
 **Version 30** added a category's `home`, as described under `GET /v1/categories`.
 It is a result field, recorded as `getCategories.home`, so `lint` accepts a declaration of exactly 30 from any plugin and requires none.
 An older app drops it and makes a shelf of the category, so a plugin that sends it may declare 23 and keep its older users.
+
+**Version 31** added a title's `credits`, as described under `GET /v1/media/{mediaId}`.
+It is a result field, recorded as `getMediaDetail.credits`, so `lint` accepts a declaration of exactly 31 from any plugin and requires none.
+An older app drops it and shows only what the online lookup found, so a plugin that sends it may declare 23 and keep its older users.
+
+**Version 32** added a playback option's `audio` and its `video`'s `codec`, as described under `GET /v1/media/{mediaId}`.
+They are result fields, recorded as `getMediaDetail.audio` and `getMediaDetail.video.codec`, so `lint` accepts a declaration of exactly 32 from any plugin and requires none.
+An older app drops both and says the copy's size and range alone, so a plugin that sends them may declare 23 and keep its older users.
 
 **Without a version of its own**: `yonto.fetch` hands over at most 16 MB of a body,
 refusing more as `RESPONSE_TOO_LARGE`, and `bodyBase64` is asked of the host when first read. Nothing a plugin writes can need either, so a version would gate

@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "https://jellyfin.example.com/Users/fixture-user-id/Items?Recursive=true&IncludeItemTypes=BoxSet%2CPlaylist&Fields=DateCreated%2CDateLastMediaAdded&SortBy=SortName",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "bodyBase64": "eyJJdGVtcyI6W3siSWQiOiJiMGM1ZTdmMWEyZDM0ZTU2YjdjOGQ5ZTBmMWEyYjNjNCIsIk5hbWUiOiJOaWdodCBGaWxtcyIsIlR5cGUiOiJCb3hTZXQiLCJJc0ZvbGRlciI6dHJ1ZSwiRGF0ZUNyZWF0ZWQiOiIyMDI2LTExLTI2VDIzOjEzOjQ5LjAwMDAwMDBaIiwiRGF0ZUxhc3RNZWRpYUFkZGVkIjoiMDAwMS0wMS0wMVQwMDowMDowMC4wMDAwMDAwWiIsIk1lZGlhVHlwZSI6IlVua25vd24iLCJEaXNwbGF5T3JkZXIiOiJQcmVtaWVyZURhdGUifSx7IklkIjoiZGU1ZjlhZGRiNDZhYWUwOWM5YzIxNDIwMGY3ZDBkYjciLCJOYW1lIjoiV2Vla2VuZCBNaXgiLCJUeXBlIjoiUGxheWxpc3QiLCJJc0ZvbGRlciI6dHJ1ZSwiRGF0ZUNyZWF0ZWQiOiIyMDI2LTExLTI2VDIzOjEzOjQ5LjAwMDAwMDBaIiwiRGF0ZUxhc3RNZWRpYUFkZGVkIjoiMjAyNi0xMS0yNlQyMzoxMzo0OS4zMDczNzMyWiIsIkNoaWxkQ291bnQiOjQsIk1lZGlhVHlwZSI6IlZpZGVvIn0seyJJZCI6IjU1MjM3MmY3ZjBhMmJjNjgxNDUyODA2YzIxZjlmMjI2IiwiTmFtZSI6IlJvYWQgU29uZ3MiLCJUeXBlIjoiUGxheWxpc3QiLCJJc0ZvbGRlciI6dHJ1ZSwiRGF0ZUNyZWF0ZWQiOiIyMDI2LTExLTI2VDIzOjEzOjQ5LjAwMDAwMDBaIiwiRGF0ZUxhc3RNZWRpYUFkZGVkIjoiMjAyNi0xMS0yNlQyMzoxMzo0OS4zMjE2NzIyWiIsIkNoaWxkQ291bnQiOjIsIk1lZGlhVHlwZSI6IkF1ZGlvIn1dLCJUb3RhbFJlY29yZENvdW50IjozLCJTdGFydEluZGV4IjowfQ==",
+    "setCookie": []
+  }
+}

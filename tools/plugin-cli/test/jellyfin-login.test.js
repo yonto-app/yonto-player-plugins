@@ -516,7 +516,7 @@ test('a late refusal of an old token does not throw away the one that replaced i
       const token = presented(req);
       // The listing's 401 for the revoked token arrives only once the other call has renewed
       // and is retrying, and that retry is answered only after the listing has finished.
-      if (req.url.includes('/Items') && token === 'TOKEN-1') await renewed;
+      if (req.url.includes('/Items?ParentId=') && token === 'TOKEN-1') await renewed;
       if (req.url.includes('/Views') && logins > 1) {
         answerLateRefusal();
         await otherCallerDone;

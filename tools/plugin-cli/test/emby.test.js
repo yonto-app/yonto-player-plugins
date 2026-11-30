@@ -28,10 +28,14 @@ function replayed() {
   return hostFor(RECORDED, createReplayTransport({ dir: join(dir, 'fixtures') }));
 }
 
-test('only movie and tv show libraries become categories', async () => {
+test('only movie and tv show libraries become categories, with the server\'s collections and playlists after them', async () => {
   const categories = await replayed().engine.call('getCategories', []);
 
-  assert.deepEqual(categories.map((c) => c.id), [MOVIES, SHOWS]);
+  assert.deepEqual(categories.map((c) => c.id), [MOVIES, SHOWS, 'collections', 'playlists']);
+  assert.deepEqual(categories.slice(2), [
+    { id: 'collections', name: 'Collections', home: false },
+    { id: 'playlists', name: 'Playlists', home: false },
+  ]);
 });
 
 test('genres and years come from their own endpoints, since Emby has no /Items/Filters', async () => {
@@ -99,8 +103,8 @@ test('a series plays each episode as a track redeemed directly, with the token i
   assert.deepEqual(detail.playbackOptions.map((o) => [o.season, o.episode]), [[1, 1], [1, 2]]);
   assert.deepEqual(detail.playbackOptions.map((o) => o.track), ['13', '14']);
   const stream = await engine.call('getStream', ['13']);
-  // No MediaSourceId: Emby answers 400 to the item id there.
-  assert.equal(stream.url, `${RECORDED.serverUrl}/emby/Videos/13/stream?Static=true`);
+  // The source's own id, never the item's, which Emby answers 400 to.
+  assert.equal(stream.url, `${RECORDED.serverUrl}/emby/Videos/13/stream?Static=true&MediaSourceId=mediasource_13`);
   assert.deepEqual(stream.headers, { 'X-Emby-Token': RECORDED.apiKey });
 
   for (const request of requests) {
@@ -117,10 +121,10 @@ test('a film is one Play option, a track the direct-play endpoint redeems when n
   const { engine, requests } = replayed();
   const detail = await engine.call('getMediaDetail', ['9']);
 
-  // As recorded: a 320x240 test clip, which Emby calls SDR.
-  assert.deepEqual(detail.playbackOptions, [{ label: 'Play', id: '9', track: '9', video: { width: 320, height: 240, range: 'sdr' } }]);
+  // As recorded: a 320x240 H.264 test clip with mono AAC, which Emby calls SDR.
+  assert.deepEqual(detail.playbackOptions, [{ label: 'Play', id: '9', track: '9', video: { width: 320, height: 240, range: 'sdr', codec: 'h264' }, audio: { codec: 'aac', channels: 1 } }]);
   const stream = await engine.call('getStream', ['9']);
-  assert.equal(stream.url, `${RECORDED.serverUrl}/emby/Videos/9/stream?Static=true`);
+  assert.equal(stream.url, `${RECORDED.serverUrl}/emby/Videos/9/stream?Static=true&MediaSourceId=mediasource_9`);
   assert.equal(stream.session, undefined);
   assert.equal(requests.some((r) => r.url.includes('PlaybackInfo') || r.url.includes('Registrations')), false);
 });
@@ -324,7 +328,7 @@ test('a late refusal of an old token does not throw away the one that replaced i
         return { status: 200, headers: {}, bodyBase64: body({ AccessToken: live, User: { Id: USER } }) };
       }
       const token = req.headers['X-Emby-Token'];
-      if (req.url.includes('/Items') && token === 'TOKEN-1') await renewed;
+      if (req.url.includes('/Items?ParentId=') && token === 'TOKEN-1') await renewed;
       if (req.url.includes('/Views') && logins > 1) {
         answerLateRefusal();
         await otherCallerDone;
@@ -915,7 +919,7 @@ test('a file the server says plays as stored is the direct-play endpoint, under 
   const decision = { PlaySessionId: 'server-play-session', MediaSources: [{ Id: 'mediasource_9', SupportsDirectPlay: true }] };
   const stream = await hostFor(withKey, deciding({ decision })).engine.call('getStream', ['9', { device: DEVICE }]);
 
-  assert.equal(stream.url, `${SERVER}/emby/Videos/9/stream?Static=true`);
+  assert.equal(stream.url, `${SERVER}/emby/Videos/9/stream?Static=true&MediaSourceId=mediasource_9`);
   assert.equal(stream.mimeType, 'video/mp4');
   assert.deepEqual(JSON.parse(stream.session), { playSessionId: 'server-play-session', mediaSourceId: 'mediasource_9', playMethod: 'DirectPlay' });
   assert.deepEqual(stream.subtitles.map((s) => s.url), [`${SERVER}/emby/Videos/9/mediasource_9/Subtitles/3/Stream.srt`]);
@@ -924,8 +928,16 @@ test('a file the server says plays as stored is the direct-play endpoint, under 
 test('a server that cannot decide still plays the file as stored', async () => {
   const stream = await hostFor(withKey, deciding({ decision: 500 })).engine.call('getStream', ['9', { device: DEVICE }]);
 
-  assert.equal(stream.url, `${SERVER}/emby/Videos/9/stream?Static=true`);
+  assert.equal(stream.url, `${SERVER}/emby/Videos/9/stream?Static=true&MediaSourceId=mediasource_9`);
   assert.equal(stream.session, undefined);
+});
+
+// MediaWarp, in front of an Emby of .strm files, finds the file by the source id and answers 404 without one.
+test('the file as stored names its source, and an item with no source id names none', async () => {
+  const noSource = { ...decidedFilm(), MediaSources: [] };
+  const stream = await hostFor(withKey, deciding({ film: noSource, decision: 500 })).engine.call('getStream', ['9', { device: DEVICE }]);
+
+  assert.equal(stream.url, `${SERVER}/emby/Videos/9/stream?Static=true`);
 });
 
 test('a report hands the server back its own play session, media source and method, so the stop ends its conversion', async () => {
@@ -941,4 +953,237 @@ test('a report hands the server back its own play session, media source and meth
   assert.match(plain.PlaySessionId, /^lantern-.+-9$/);
   assert.equal('MediaSourceId' in plain, false);
   assert.equal(plain.PlayMethod, 'DirectPlay');
+});
+
+// ---------------------------------------------------------------------------- box sets and playlists
+
+// In the shape Emby 4.10.2 answered with (Docker, 2026-11-27), the library itself replayed from the fixtures.
+const answeredWith = (value) => ({ status: 200, headers: {}, bodyBase64: body(value) });
+const listed = (items) => answeredWith({ Items: items, TotalRecordCount: items.length });
+const NIGHT_FILMS = { Id: '40', Name: 'Night Films', Type: 'BoxSet', DateCreated: '2026-11-26T23:14:43.0000000Z' };
+const WEEKEND = { Id: '41', Name: 'Weekend Mix', Type: 'Playlist', DateCreated: '2026-11-26T23:14:43.0000000Z' };
+const ROAD_SONGS = { Id: '42', Name: 'Road Songs', Type: 'Playlist', DateCreated: '2026-11-26T23:14:43.0000000Z' };
+const recordedItems = (file) => JSON.parse(Buffer.from(JSON.parse(readFileSync(join(dir, 'fixtures', file), 'utf8')).response.bodyBase64, 'base64')).Items;
+const [BLUE_HOUR, TEST_PATTERN] = recordedItems('get-55be75dfe26eb6da.json');
+const [PIONEER] = recordedItems('get-49e3e651dbc0157d.json');
+const [EPISODE_1, EPISODE_2] = recordedItems('get-3159b9e7f361f350.json');
+
+/** [lists] are the server's, [held] what each list holds by id, [videos] how many of a playlist's are video. */
+function curated({ lists = [NIGHT_FILMS, WEEKEND, ROAD_SONGS], held = {}, videos = { 41: 4, 42: 0 }, series = [PIONEER], failLists = false, ignoresPaging = false, countFails = () => false, counted = true } = {}) {
+  const replay = createReplayTransport({ dir: join(dir, 'fixtures') });
+  const sent = [];
+  const counting = { open: 0, most: 0 };
+  const transport = {
+    request(req) {
+      sent.push(req);
+      const { searchParams } = new URL(req.url);
+      const types = (searchParams.get('IncludeItemTypes') || '').split(',');
+      if (types.includes('BoxSet') || types.includes('Playlist')) {
+        return failLists ? { status: 500, headers: {}, bodyBase64: body({}) } : listed(lists.filter((list) => types.includes(list.Type)));
+      }
+      const parent = searchParams.get('ParentId');
+      if (searchParams.get('Limit') === '0') {
+        if (countFails(parent)) return { status: 500, headers: {}, bodyBase64: body({}) };
+        counting.open += 1;
+        counting.most = Math.max(counting.most, counting.open);
+        return new Promise((resolve) => setTimeout(resolve, 5)).then(() => {
+          counting.open -= 1;
+          return answeredWith({ Items: [], TotalRecordCount: videos[parent] ?? 0 });
+        });
+      }
+      if (held[parent]) {
+        const start = Number(searchParams.get('StartIndex'));
+        const page = ignoresPaging ? held[parent] : held[parent].slice(start, start + Number(searchParams.get('Limit')));
+        return answeredWith({ Items: page, ...(counted ? { TotalRecordCount: held[parent].length } : {}) });
+      }
+      if (searchParams.has('Ids')) return listed(series.filter((item) => searchParams.get('Ids').split(',').includes(item.Id)));
+      return replay.request(req);
+    },
+  };
+  return { ...hostFor(RECORDED, transport), sent, counting };
+}
+
+test('a box set and a playlist are picked by name, and a playlist with no video in it, as music, is not offered', async () => {
+  const { engine, sent } = curated();
+
+  assert.deepEqual(await engine.call('getFilters', ['collections']), [
+    { id: 'collection', name: 'Collection', options: [{ id: '40', name: 'Night Films' }], init: '40' },
+  ]);
+  assert.deepEqual(await engine.call('getFilters', ['playlists']), [
+    { id: 'playlist', name: 'Playlist', options: [{ id: '41', name: 'Weekend Mix' }], init: '41' },
+  ]);
+  const counted = sent.filter((r) => r.url.includes('Limit=0')).map((r) => new URL(r.url).searchParams);
+  assert.deepEqual(counted.map((p) => p.get('ParentId')).sort(), ['41', '42']);
+  assert.equal(counted[0].get('IncludeItemTypes'), 'Movie,Video,Series,Episode,Season');
+  assert.ok(!sent.some((r) => r.url.includes('ChildCount')), 'a count the server works out for every list is not asked for');
+});
+
+test('a list keeps the server\'s order, each card the one the library shows, an episode its series once', async () => {
+  const { engine } = curated({ held: { 41: [EPISODE_2, BLUE_HOUR, EPISODE_1, TEST_PATTERN, { Id: '50', Name: 'A track', Type: 'Audio' }] } });
+  const items = await engine.call('getMediaList', ['playlists', { page: 1 }]);
+  const films = await engine.call('getMediaList', [MOVIES, { page: 1, filters: {} }]);
+  const shows = await engine.call('getMediaList', [SHOWS, { page: 1, filters: {} }]);
+
+  assert.deepEqual(items.map((item) => item.id), [SERIES, '9', '10']);
+  assert.deepEqual(items[0], shows[0]);
+  assert.deepEqual(items[1], films.find((item) => item.id === '9'));
+});
+
+test('a series the account cannot see is dropped from a list rather than shown as its episode', async () => {
+  const { engine } = curated({ held: { 40: [EPISODE_1, TEST_PATTERN] }, series: [] });
+
+  assert.deepEqual((await engine.call('getMediaList', ['collections', { page: 1 }])).map((item) => item.id), ['10']);
+});
+
+test('a server with no box set and no playlist lists its libraries alone, and one whose lists fail does too', async () => {
+  const none = curated({ lists: [] }).engine;
+  assert.deepEqual((await none.call('getCategories', [])).map((c) => c.id), [MOVIES, SHOWS]);
+  assert.deepEqual(await none.call('getFilters', ['playlists']), []);
+  assert.deepEqual(await none.call('getMediaList', ['collections', { page: 1 }]), []);
+
+  const failing = curated({ failLists: true });
+  assert.deepEqual((await failing.engine.call('getCategories', [])).map((c) => c.id), [MOVIES, SHOWS]);
+  assert.ok(failing.logs.some((line) => line.message.startsWith('collections and playlists were left out')));
+});
+
+test('a list opens on the one made last, since Emby dates no change to one', async () => {
+  const lists = [
+    { ...NIGHT_FILMS, Id: '1', DateCreated: '2026-01-01T00:00:00.0000000Z' },
+    { ...NIGHT_FILMS, Id: '2', DateCreated: '2026-05-01T00:00:00.0000000Z' },
+    { ...NIGHT_FILMS, Id: '3' },
+  ];
+  const [{ init }] = await curated({ lists }).engine.call('getFilters', ['collections']);
+
+  assert.equal(init, '3');
+});
+
+test('a list past one page pages, and a page that would only repeat a series reads on to something new', async () => {
+  const film = (id) => ({ ...BLUE_HOUR, Id: id });
+  const held = [...Array.from({ length: 499 }, (_, i) => film(`f${i}`)), EPISODE_1, ...Array.from({ length: 500 }, () => EPISODE_2), film('last')];
+  const { engine, sent } = curated({ held: { 40: held } });
+  const page = async (number) => (await engine.call('getMediaList', ['collections', { page: number, filters: { collection: '40' } }])).map((item) => item.id);
+
+  assert.equal((await page(1)).length, 500);
+  assert.deepEqual(await page(2), ['last']);
+  assert.deepEqual(await page(3), []);
+  assert.deepEqual(sent.filter((r) => r.url.includes('ParentId=40&')).map((r) => new URL(r.url).searchParams.get('StartIndex')), ['0', '500', '1000']);
+});
+
+test('a server that ignores the paging answers the whole list at once, and the list ends at its count', async () => {
+  const { engine, sent } = curated({ held: { 40: Array.from({ length: 600 }, (_, i) => ({ ...BLUE_HOUR, Id: `f${i}` })) }, ignoresPaging: true });
+  const page = (number) => engine.call('getMediaList', ['collections', { page: number, filters: { collection: '40' } }]);
+
+  assert.equal((await page(1)).length, 600);
+  assert.deepEqual(await page(2), []);
+  assert.equal(sent.filter((r) => r.url.includes('ParentId=40&')).length, 1);
+});
+
+test('a playlist that cannot be counted is left out, and the box sets stay', async () => {
+  const { engine } = curated({ countFails: (id) => id === '41' });
+
+  assert.deepEqual((await engine.call('getCategories', [])).map((c) => c.id), [MOVIES, SHOWS, 'collections']);
+});
+
+test('playlists are counted eight at a time, however many the server has', async () => {
+  const lists = Array.from({ length: 20 }, (_, i) => ({ ...WEEKEND, Id: `p${i}`, Name: `Mix ${i}` }));
+  const videos = Object.fromEntries(lists.map((list) => [list.Id, 1]));
+  const { engine, counting } = curated({ lists, videos });
+  const [{ options }] = await engine.call('getFilters', ['playlists']);
+
+  assert.equal(options.length, 20);
+  assert.equal(counting.most, 8);
+});
+
+test('a server that ignores the paging and sends no count is read until it repeats a page', async () => {
+  const held = Array.from({ length: 500 }, (_, i) => ({ ...BLUE_HOUR, Id: `f${i}` }));
+  const { engine, sent } = curated({ held: { 40: held }, ignoresPaging: true, counted: false });
+  const page = (number) => engine.call('getMediaList', ['collections', { page: number, filters: { collection: '40' } }]);
+
+  assert.equal((await page(1)).length, 500);
+  assert.deepEqual(await page(2), []);
+  assert.equal(sent.filter((r) => r.url.includes('ParentId=40&')).length, 2);
+});
+
+test('a series asked for by id that comes back as something else is dropped, not shown as a series', async () => {
+  const { engine } = curated({ held: { 40: [EPISODE_1, TEST_PATTERN] }, series: [{ ...BLUE_HOUR, Id: SERIES }] });
+
+  assert.deepEqual((await engine.call('getMediaList', ['collections', { page: 1 }])).map((item) => item.id), ['10']);
+});
+
+test('a title passes its cast as billed with their roles and photos, its directors and writers with theirs, its studios, and no one else', async () => {
+  const film = {
+    Id: '9', Name: '双喜', Type: 'Movie',
+    People: [
+      { Name: '許承傑', Id: '1', Type: 'Director', PrimaryImageTag: 'tag1' },
+      { Name: '刘冠廷', Id: '2', Role: 'Tim Kao', Type: 'Actor', PrimaryImageTag: 'tag2' },
+      { Name: '余香凝', Id: '3', Role: '', Type: 'Actor' },
+      { Name: '  ', Id: '4', Role: 'Nobody', Type: 'Actor' },
+      { Name: '黄健玮', Id: '5', Role: 'Guest', Type: 'GuestStar' },
+      { Name: 'Joe Writer', Id: '6', Type: 'Writer' },
+      { Name: 'A Producer', Id: '7', Type: 'Producer' },
+    ],
+    Studios: [{ Name: 'Splash Pictures Inc.', Id: 642112 }],
+  };
+  const transport = scripted({ 'GET Items/9': { status: 200, headers: {}, bodyBase64: body(film) } });
+
+  const detail = await hostFor(withKey, transport).engine.call('getMediaDetail', ['9']);
+
+  assert.ok(transport.calls[0].url.includes('People%2CStudios'), transport.calls[0].url);
+  assert.deepEqual(detail.credits, {
+    cast: [
+      { name: '刘冠廷', role: 'Tim Kao', photoUrl: `${SERVER}/emby/Items/2/Images/Primary?tag=tag2&maxWidth=240&quality=90` },
+      { name: '余香凝' },
+      { name: '黄健玮', role: 'Guest' },
+    ],
+    directors: [{ name: '許承傑', photoUrl: `${SERVER}/emby/Items/1/Images/Primary?tag=tag1&maxWidth=240&quality=90` }],
+    writers: [{ name: 'Joe Writer' }],
+    studios: ['Splash Pictures Inc.'],
+  });
+});
+
+test('a title with no people or studios sends no credits, and a long cast is cut to the contract\'s fifty', async () => {
+  const answer = (item) => scripted({ 'GET Items/9': { status: 200, headers: {}, bodyBase64: body({ Id: '9', Name: 'Film', Type: 'Movie', ...item }) } });
+  const bare = await hostFor(withKey, answer({ People: [], Studios: [] })).engine.call('getMediaDetail', ['9']);
+  const people = Array.from({ length: 60 }, (_, i) => ({ Name: `Actor ${i}`, Id: String(i), Type: 'Actor' }));
+  const crowded = await hostFor(withKey, answer({ People: people })).engine.call('getMediaDetail', ['9']);
+
+  assert.equal('credits' in bare, false);
+  assert.deepEqual(Object.keys(crowded.credits), ['cast']);
+  assert.equal(crowded.credits.cast.length, 50);
+  assert.equal(crowded.credits.cast[49].name, 'Actor 49');
+});
+
+test('a film says its codec and the sound its source plays first, with what the sound is beyond its codec', async () => {
+  const filmWith = (MediaStreams, DefaultAudioStreamIndex) => ({ Id: '9', Name: 'Film', Type: 'Movie', MediaSources: [{ Id: 'mediasource_9', DefaultAudioStreamIndex, MediaStreams }] });
+  const optionOf = async (film) => {
+    const transport = scripted({ 'GET Items/9': { status: 200, headers: {}, bodyBase64: body(film) } });
+    return (await hostFor(withKey, transport).engine.call('getMediaDetail', ['9'])).playbackOptions[0];
+  };
+  const video = { Type: 'Video', Index: 0, Codec: 'hevc', Width: 3840, Height: 2160, VideoRange: 'DolbyVision' };
+  const stereo = { Type: 'Audio', Index: 1, Codec: 'aac', Channels: 2, IsDefault: true };
+  const atmos = { Type: 'Audio', Index: 2, Codec: 'truehd', Channels: 8, Profile: 'Dolby TrueHD + Dolby Atmos' };
+
+  const film = await optionOf(filmWith([video, stereo, atmos], 2));
+  assert.deepEqual(film.video, { width: 3840, height: 2160, range: 'dolbyVision', codec: 'hevc' });
+  assert.deepEqual(film.audio, { codec: 'truehd', channels: 8, variant: 'atmos' }, 'the source\'s default index wins over a track marked default');
+  assert.deepEqual((await optionOf(filmWith([video, atmos, stereo]))).audio, { codec: 'aac', channels: 2 }, 'without an index, the track marked default');
+
+  const sound = async (Codec, Profile) => (await optionOf(filmWith([{ Type: 'Audio', Index: 1, Codec, Channels: 6, Profile }]))).audio;
+  assert.deepEqual(
+    await Promise.all([['dts', 'DTS-HD MA'], ['dts', 'DTS-HD MA + DTS:X'], ['eac3', 'Dolby Digital Plus + Dolby Atmos'], ['aac', 'Dolby Atmos'], ['DTS', 'DTS'], ['pcm_s24le', undefined]].map(([c, p]) => sound(c, p))),
+    [
+      { codec: 'dts', channels: 6, variant: 'dtsHdMa' },
+      { codec: 'dts', channels: 6, variant: 'dtsX' },
+      { codec: 'eac3', channels: 6, variant: 'atmos' },
+      { codec: 'aac', channels: 6 },
+      { codec: 'dts', channels: 6 },
+      { channels: 6 },
+    ],
+  );
+});
+
+test('an episode says no sound or codec, which its listing does not carry', async () => {
+  const detail = await replayed().engine.call('getMediaDetail', [SERIES]);
+
+  assert.ok(detail.playbackOptions.every((o) => o.audio === undefined && o.video.codec === undefined), JSON.stringify(detail.playbackOptions));
 });

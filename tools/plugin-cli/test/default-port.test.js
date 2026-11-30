@@ -53,6 +53,10 @@ function servers(answering, others = {}) {
   };
 }
 
+// getCategories also asks for the box sets and playlists after the libraries, which these tests do not look at.
+const withoutLists = (calls) => calls.filter((c) => !c.url.includes('IncludeItemTypes=BoxSet'));
+const viewsAsked = (transport) => withoutLists(transport.calls).at(-1).url;
+
 function engineFor(server, serverUrl, transport, storeDir = scratchDir(`lp-${server.id}-port-`), timeoutMs = undefined) {
   const dir = fileURLToPath(new URL(`../../../plugins/${server.id}/`, import.meta.url));
   const config = { serverUrl, username: 'demo', password: 'hunter2' };
@@ -92,7 +96,7 @@ for (const server of SERVERS) {
 
     await engineFor(server, 'http://media.home/media', transport).call('getCategories', []);
 
-    assert.equal(transport.calls.at(-1).url, `http://media.home:8096/media${server.prefix}/Users/user/Views`);
+    assert.equal(viewsAsked(transport), `http://media.home:8096/media${server.prefix}/Users/user/Views`);
   });
 
   test(`${server.id}: an IPv6 address with no port gets the port after its brackets`, async () => {
@@ -100,7 +104,7 @@ for (const server of SERVERS) {
 
     await engineFor(server, 'http://[fd00::20]', transport).call('getCategories', []);
 
-    assert.equal(transport.calls.at(-1).url, `http://[fd00::20]:8096${server.prefix}/Users/user/Views`);
+    assert.equal(viewsAsked(transport), `http://[fd00::20]:8096${server.prefix}/Users/user/Views`);
   });
 
   test(`${server.id}: an address that answers as typed is used as typed, even with the server on 8096 too`, async () => {
@@ -119,7 +123,7 @@ for (const server of SERVERS) {
       const categories = await engineFor(server, 'http://192.168.1.20', transport).call('getCategories', []);
 
       assert.deepEqual(categories.map((c) => c.id), ['lib']);
-      assert.equal(transport.calls.at(-1).url, `http://192.168.1.20:8096${server.prefix}/Users/user/Views`);
+      assert.equal(viewsAsked(transport), `http://192.168.1.20:8096${server.prefix}/Users/user/Views`);
     });
   }
 
@@ -131,7 +135,7 @@ for (const server of SERVERS) {
 
     await engineFor(server, 'http://192.168.1.20', later, storeDir).call('getCategories', []);
 
-    assert.deepEqual(later.calls.map((c) => c.url), [`http://192.168.1.20:8096${server.prefix}/Users/user/Views`]);
+    assert.deepEqual(withoutLists(later.calls).map((c) => c.url), [`http://192.168.1.20:8096${server.prefix}/Users/user/Views`]);
   });
 
   test(`${server.id}: an address that stops answering is forgotten, so the next call looks again`, async () => {
@@ -147,7 +151,7 @@ for (const server of SERVERS) {
     await engineFor(server, 'http://192.168.1.20', moved, storeDir).call('getCategories', []);
 
     assert.equal(moved.calls[0].url, `http://192.168.1.20${server.prefix}/System/Info/Public`);
-    assert.equal(moved.calls.at(-1).url, `http://192.168.1.20${server.prefix}/Users/user/Views`);
+    assert.equal(viewsAsked(moved), `http://192.168.1.20${server.prefix}/Users/user/Views`);
   });
 
   test(`${server.id}: when neither answers, the typed address's own failure is what the viewer reads`, async () => {
@@ -183,7 +187,7 @@ for (const server of SERVERS) {
       () => engineFor(server, 'http://192.168.1.20', transport).call('getCategories', []),
       (error) => /not the media server/.test(error.message),
     );
-    assert.equal(transport.calls.at(-1).url, `http://192.168.1.20${server.prefix}/Users/AuthenticateByName`);
+    assert.equal(viewsAsked(transport), `http://192.168.1.20${server.prefix}/Users/AuthenticateByName`);
   });
 
   for (const typed of ['https://media.home', 'http://media.home:80', 'http://[fd00::20]:8920']) {

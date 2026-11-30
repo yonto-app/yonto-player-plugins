@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "emby",
   "name": "Emby",
-  "version": "1.8.0",
+  "version": "1.11.1",
   "contractVersion": 23,
   "description": "An Emby media server, reached with an ordinary login or with a server-generated API key. Not affiliated with Emby.",
   "probeQuery": "pattern",
@@ -77,7 +77,7 @@ const SORT_OPTIONS = Object.keys(SORTS).map((id) => ({ id, name: SORTS[id].name 
 // A listing leaves these out unless they are named, CommunityRating included (unlike Jellyfin).
 const LIST_ITEM_FIELDS = 'ProductionYear,OfficialRating,ProviderIds';
 const RANKED_ITEM_FIELDS = `${LIST_ITEM_FIELDS},CommunityRating`;
-const DETAIL_ITEM_FIELDS = 'Genres,Overview,ProductionYear,OfficialRating,ProviderIds,MediaSources,Chapters';
+const DETAIL_ITEM_FIELDS = 'Genres,Overview,ProductionYear,OfficialRating,ProviderIds,People,Studios,MediaSources,Chapters';
 // The media source carries the subtitle files and the id their address needs.
 const STREAM_FIELDS = 'MediaSources,Chapters';
 // An episode's size, which a listing gives cheaply; its range is only in its own media source.
@@ -511,12 +511,13 @@ function segmentsOf(item) {
   return segments.sort((a, b) => a.start - b.start).slice(0, MAX_SEGMENTS);
 }
 
-// No MediaSourceId: Emby's is not the item id (it answers 400 to that), and without one it
-// serves the item's default source.
+// The source by its own id, never the item's (Emby answers 400 to that): a proxy in front of the
+// server that redirects a .strm (MediaWarp) finds the file by it, and answers 404 without it.
 function streamOf(item, token) {
-  const container = String((defaultSource(item) || {}).Container || '').toLowerCase();
+  const source = defaultSource(item) || {};
+  const container = String(source.Container || '').toLowerCase();
   const stream = {
-    url: url(['Videos', item.Id, 'stream'], { Static: 'true' }),
+    url: url(['Videos', item.Id, 'stream'], { Static: 'true', MediaSourceId: source.Id }),
     mimeType: MIME_BY_CONTAINER[container] || MIME_MP4,
     headers: authHeaders(token),
   };
@@ -775,8 +776,51 @@ function videoOf(item) {
   const width = positive(stream.Width ?? item.Width);
   const height = positive(stream.Height ?? item.Height);
   const range = RANGE_OF[stream.VideoRange];
-  const video = { ...(width ? { width } : {}), ...(height ? { height } : {}), ...(range ? { range } : {}) };
+  const codec = VIDEO_CODECS[String(stream.Codec || '').toLowerCase()];
+  const video = { ...(width ? { width } : {}), ...(height ? { height } : {}), ...(range ? { range } : {}), ...(codec ? { codec } : {}) };
   return Object.keys(video).length > 0 ? { video } : {};
+}
+
+// A film's default source's sound; an episode's listing says none.
+function audioOf(item) {
+  const source = defaultSource(item);
+  return source && Array.isArray(source.MediaStreams) ? soundOf(source.MediaStreams, source.DefaultAudioStreamIndex) : {};
+}
+
+// The codec names the server's FFmpeg reports, as the contract names them; any other says nothing.
+const VIDEO_CODECS = { h264: 'h264', hevc: 'hevc', vp9: 'vp9', av1: 'av1' };
+const AUDIO_CODECS = {
+  aac: 'aac', mp3: 'mp3', ac3: 'ac3', eac3: 'eac3', dts: 'dts', truehd: 'truehd',
+  flac: 'flac', opus: 'opus', vorbis: 'vorbis', alac: 'alac', wmav2: 'wma', wmapro: 'wma',
+};
+// What a sound is beyond its codec, and the codecs it is a kind of.
+const VARIANT_CODECS = { atmos: ['truehd', 'eac3'], dtsX: ['dts'], dtsHdMa: ['dts'] };
+
+// FFmpeg's profile names: `DTS-HD MA`, `DTS-HD MA + DTS:X`, `Dolby TrueHD + Dolby Atmos`, `Dolby Digital Plus + Dolby Atmos`.
+function variantOf(track) {
+  const profile = typeof track.Profile === 'string' ? track.Profile : '';
+  const spatial = track.AudioSpatialFormat;
+  if (spatial === 'DolbyAtmos' || /Atmos/i.test(profile)) return 'atmos';
+  if (spatial === 'DTSX' || /DTS:X/i.test(profile)) return 'dtsX';
+  if (/DTS-HD MA/i.test(profile)) return 'dtsHdMa';
+  return undefined;
+}
+
+// The sound the copy plays first: the one the source marks as its default, else its first.
+function soundOf(streams, defaultIndex) {
+  const tracks = streams.filter((stream) => stream && stream.Type === 'Audio');
+  const chosen = Number.isInteger(defaultIndex) ? tracks.find((t) => t.Index === defaultIndex) : undefined;
+  const track = chosen || tracks.find((t) => t.IsDefault === true) || tracks[0];
+  if (!track) return {};
+  const codec = AUDIO_CODECS[String(track.Codec || '').toLowerCase()];
+  const channels = positive(track.Channels);
+  const variant = variantOf(track);
+  const audio = {
+    ...(codec ? { codec } : {}),
+    ...(channels ? { channels } : {}),
+    ...(variant && (VARIANT_CODECS[variant] || []).includes(codec) ? { variant } : {}),
+  };
+  return Object.keys(audio).length > 0 ? { audio } : {};
 }
 
 function positive(value) {
@@ -795,11 +839,37 @@ async function episodesOf(seriesId) {
   }));
 }
 
+// The contract's bounds on `credits`: the first of the cast as billed, and of each other part.
+const MAX_CAST = 50;
+const MAX_CREDITED_NAMES = 10;
+const PERSON_MAX_WIDTH = 240;
+const CAST_TYPES = ['Actor', 'GuestStar'];
+
+function isName(value) {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+// People come in billing order on one item, a series' its regulars.
+function creditsOf(item) {
+  const people = (item.People || []).filter((person) => person && isName(person.Name));
+  const withPhoto = (person) => {
+    const photoUrl = imageUrl(person.Id, person.PrimaryImageTag, 'Primary', PERSON_MAX_WIDTH);
+    return { name: person.Name, ...(photoUrl ? { photoUrl } : {}) };
+  };
+  const named = (type) => people.filter((person) => person.Type === type).slice(0, MAX_CREDITED_NAMES).map(withPhoto);
+  const cast = people.filter((person) => CAST_TYPES.includes(person.Type)).slice(0, MAX_CAST)
+    .map((person) => ({ ...withPhoto(person), ...(isName(person.Role) ? { role: person.Role } : {}) }));
+  const studios = (item.Studios || []).map((studio) => studio && studio.Name).filter(isName).slice(0, MAX_CREDITED_NAMES);
+  const parts = Object.entries({ cast, directors: named('Director'), writers: named('Writer'), studios }).filter(([, names]) => names.length > 0);
+  return parts.length > 0 ? { credits: Object.fromEntries(parts) } : {};
+}
+
 function toDetail(item, playbackOptions) {
   return {
     ...toSummary(item),
     genres: item.Genres || [],
     synopsis: item.Overview || '',
+    ...creditsOf(item),
     playbackOptions,
   };
 }
@@ -827,19 +897,162 @@ function episodeResume(episode) {
   };
 }
 
+// Box sets and playlists, as jellyfin-plugin.js has them: a category each after the libraries, in Browse
+// and not on Home, whose one filter names the list, in the server's order.
+const CURATED = new Map([
+  ['collections', { name: 'Collections', type: 'BoxSet', filter: { id: 'collection', name: 'Collection' } }],
+  ['playlists', { name: 'Playlists', type: 'Playlist', filter: { id: 'playlist', name: 'Playlist' } }],
+]);
+// Not `ChildCount`, which the server counts for each list: 10 s over 87 box sets.
+const CURATED_FIELDS = 'DateCreated';
+const FILM_TYPES = ['Movie', 'Video'];
+const PART_OF_SERIES = ['Episode', 'Season'];
+const VIDEO_TYPES = [...FILM_TYPES, SERIES_TYPE, ...PART_OF_SERIES].join(',');
+const SERIES_PER_ASK = 40;
+const COUNTS_AT_ONCE = 8;
+
+// Emby sends a playlist no `MediaType`, and `MediaTypes` makes it ignore `IncludeItemTypes`, so a playlist
+// of music is told apart by holding no video, as an empty one is. One that cannot be counted is left out.
+async function holdsVideo(list) {
+  if (list.Type !== 'Playlist') return true;
+  try {
+    const payload = await get(['Users', ME, 'Items'], 'playlist', { ParentId: list.Id, IncludeItemTypes: VIDEO_TYPES, Limit: '0' });
+    return payload.TotalRecordCount > 0;
+  } catch (error) {
+    yonto.log('warn', `a playlist could not be counted: ${error?.code ?? 'no code'}`);
+    return false;
+  }
+}
+
+async function videoHolders(lists) {
+  const holds = [];
+  for (let at = 0; at < lists.length; at += COUNTS_AT_ONCE) {
+    holds.push(...await Promise.all(lists.slice(at, at + COUNTS_AT_ONCE).map(holdsVideo)));
+  }
+  return holds;
+}
+
+async function curatedLists(categoryIds) {
+  const types = categoryIds.map((id) => CURATED.get(id).type);
+  const found = items(await get(['Users', ME, 'Items'], 'lists', {
+    Recursive: 'true',
+    IncludeItemTypes: types.join(','),
+    Fields: CURATED_FIELDS,
+    SortBy: 'SortName',
+  }));
+  const offered = await videoHolders(found);
+  return found.filter((_, index) => offered[index])
+    .map((list) => ({ id: list.Id, name: list.Name, type: list.Type, changedAt: list.DateCreated || '' }));
+}
+
+async function curatedCategories() {
+  let lists;
+  try {
+    lists = await curatedLists([...CURATED.keys()]);
+  } catch (error) {
+    yonto.log('warn', `collections and playlists were left out: ${error?.code ?? 'no code'}`);
+    return [];
+  }
+  return [...CURATED].filter(([, { type }]) => lists.some((list) => list.type === type))
+    .map(([id, { name }]) => ({ id, name, home: false }));
+}
+
+// Emby dates no change to a list, so the one made last.
+function openingIdOf(lists) {
+  return lists.reduce((latest, next) => (latest && latest.changedAt >= next.changedAt ? latest : next), undefined)?.id;
+}
+
+/** How far the last list read was walked, so its next page goes on from there. */
+let lastWalk = null;
+
+async function curatedPage(listId, page) {
+  const goesOn = lastWalk?.listId === listId && lastWalk.page < page;
+  const walk = goesOn ? lastWalk : { listId, page: 0, start: 0, ended: false, seen: new Set() };
+  lastWalk = walk;
+  let summaries = [];
+  while (walk.page < page) {
+    summaries = await nextSummaries(walk);
+    walk.page += 1;
+  }
+  return summaries;
+}
+
+// A page with nothing new is the end to the host, so a page reads on past titles listed already.
+async function nextSummaries(walk) {
+  while (!walk.ended) {
+    const payload = await get(['Users', ME, 'Items'], walk.listId, {
+      ParentId: walk.listId,
+      Fields: LIST_ITEM_FIELDS,
+      EnableUserData: 'true',
+      StartIndex: String(walk.start),
+      Limit: String(PAGE_SIZE),
+    });
+    const listed = items(payload);
+    // A server that ignores `StartIndex` and sends no count answers the same page again.
+    const ids = listed.map((item) => item.Id).join(',');
+    const repeated = walk.start > 0 && ids === walk.lastIds;
+    walk.lastIds = ids;
+    walk.start += listed.length;
+    walk.ended = listed.length === 0 || repeated
+      || (typeof payload.TotalRecordCount === 'number' ? walk.start >= payload.TotalRecordCount : listed.length < PAGE_SIZE);
+    if (repeated) return [];
+    const fresh = await titlesOf(listed, walk.seen);
+    if (fresh.length > 0) return fresh;
+  }
+  return [];
+}
+
+function titleIdOf(item) {
+  if (PART_OF_SERIES.includes(item.Type)) return item.SeriesId;
+  return FILM_TYPES.includes(item.Type) || item.Type === SERIES_TYPE ? item.Id : undefined;
+}
+
+// An episode or a season is its series, as the library lists it, so what a grown-up rated the series holds.
+async function titlesOf(listed, seen) {
+  const titles = [];
+  listed.forEach((item) => {
+    const id = titleIdOf(item);
+    if (!id || seen.has(id)) return;
+    seen.add(id);
+    titles.push({ id, item: PART_OF_SERIES.includes(item.Type) ? null : item });
+  });
+  const series = await seriesNamed(titles.filter(({ item }) => item === null).map(({ id }) => id));
+  return titles.map(({ id, item }) => item || series.get(id)).filter(Boolean).map(toSummary);
+}
+
+async function seriesNamed(ids) {
+  const asks = [];
+  for (let at = 0; at < ids.length; at += SERIES_PER_ASK) {
+    asks.push(get(['Users', ME, 'Items'], 'series', {
+      Ids: ids.slice(at, at + SERIES_PER_ASK).join(','),
+      Fields: LIST_ITEM_FIELDS,
+      EnableUserData: 'true',
+    }));
+  }
+  const found = (await Promise.all(asks)).flatMap(items);
+  return new Map(found.filter((item) => item.Type === SERIES_TYPE).map((item) => [item.Id, item]));
+}
+
 export default {
   async getCategories() {
-    return items(await get(['Users', ME, 'Views'], 'views'))
+    const libraries = items(await get(['Users', ME, 'Views'], 'views'))
       .filter((item) => LIBRARY_COLLECTION_TYPES.indexOf(item.CollectionType) !== -1)
       .map((item) => ({
         id: item.Id,
         name: item.Name,
         thumbnailUrl: posterUrl(item),
       }));
+    return [...libraries, ...await curatedCategories()];
   },
 
   // Emby has no /Items/Filters, so genres and years are a call each.
   async getFilters(categoryId) {
+    const curated = CURATED.get(categoryId);
+    if (curated) {
+      const lists = await curatedLists([categoryId]);
+      if (lists.length === 0) return [];
+      return [{ ...curated.filter, options: lists.map(({ id, name }) => ({ id, name })), init: openingIdOf(lists) }];
+    }
     const scope = { UserId: ME, ParentId: categoryId, IncludeItemTypes: ALL_ITEM_TYPES, Recursive: 'true' };
     const [genres, years] = await Promise.all([
       get(['Genres'], categoryId, scope),
@@ -863,6 +1076,11 @@ export default {
 
   async getMediaList(categoryId, options) {
     const { page = 1, filters = {} } = options || {};
+    const curated = CURATED.get(categoryId);
+    if (curated) {
+      const picked = filters[curated.filter.id] || openingIdOf(await curatedLists([categoryId]));
+      return picked ? curatedPage(picked, page) : [];
+    }
     const sort = SORTS[filters[SORT_FILTER] || ADDED_SORT];
     return items(await get(['Users', ME, 'Items'], categoryId, {
       ParentId: categoryId,
@@ -887,7 +1105,7 @@ export default {
     if (item.Type !== SERIES_TYPE) {
       // A track like an episode's, redeemed on Play: what the server decides to send is for one
       // play on one device, and this answer is cached and kept.
-      return toDetail(item, [{ label: 'Play', id: item.Id, track: item.Id, ...videoOf(item) }]);
+      return toDetail(item, [{ label: 'Play', id: item.Id, track: item.Id, ...videoOf(item), ...audioOf(item) }]);
     }
     return toDetail(item, episodeOptions(await episodesOf(item.Id)));
   },

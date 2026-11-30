@@ -120,7 +120,7 @@ test('a movie is a track that plays its part directly when no device is named', 
 
   assert.deepEqual(detail.genres, ['Animation', 'Comedy', 'Family', 'Short']);
   assert.ok(detail.synopsis.startsWith('In the thick and undisturbed forest'));
-  assert.deepEqual(detail.playbackOptions, [{ label: 'Play', id: MOVIE_ID, track: MOVIE_ID, video: { width: 640, height: 360, range: 'sdr' } }]);
+  assert.deepEqual(detail.playbackOptions, [{ label: 'Play', id: MOVIE_ID, track: MOVIE_ID, video: { width: 640, height: 360, range: 'sdr', codec: 'h264' }, audio: { codec: 'aac', channels: 1 } }]);
   const stream = await engine.call('getStream', [MOVIE_ID]);
   assert.match(stream.url, /^http:\/\/localhost:18400\/library\/parts\/1\/\d+\/file\.mp4$/);
   // Without a type the app reads a file as an HLS playlist.
@@ -1614,5 +1614,59 @@ test('a transfer Plex names becomes the contract\'s range', async () => {
   assert.deepEqual(
     await Promise.all([{ colorTrc: 'smpte2084' }, { colorTrc: 'arib-std-b67' }, { colorTrc: 'bt709' }, {}].map(rangeFor)),
     ['hdr10', 'hlg', 'sdr', 'sdr'],
+  );
+});
+
+test('a title passes its roles as billed with their characters and photos, its directors, writers and studio', async () => {
+  const thumb = 'https://metadata-static.plex.tv/1/people/a.jpg';
+  const item = movie({
+    studio: 'Blender Institute',
+    Role: [{ tag: 'Emma', role: 'Bunny', thumb }, { tag: 'Sam', role: '' }, { tag: '' , role: 'Nobody' }],
+    Director: [{ tag: 'Sacha Goedegebure', thumb }],
+    Writer: [{ tag: 'Sacha Goedegebure' }, { tag: 'Ton Roosendaal' }],
+  });
+  const { engine } = routed([['/library/metadata/1', { MediaContainer: { Metadata: [item] } }]]);
+
+  const { credits } = await engine.call('getMediaDetail', ['1']);
+
+  assert.equal(credits.cast.length, 2);
+  assert.deepEqual(credits.cast[1], { name: 'Sam' });
+  assert.equal(credits.cast[0].role, 'Bunny');
+  const photo = new URL(credits.cast[0].photoUrl);
+  assert.equal(photo.pathname, '/photo/:/transcode');
+  assert.equal(photo.searchParams.get('url'), thumb);
+  assert.equal(photo.searchParams.get('width'), '240');
+  assert.equal(photo.searchParams.get('X-Plex-Token'), null, 'the app signs it, never the address');
+  assert.equal(new URL(credits.directors[0].photoUrl).searchParams.get('url'), thumb);
+  assert.deepEqual([credits.directors[0].name, credits.writers, credits.studios], ['Sacha Goedegebure', [{ name: 'Sacha Goedegebure' }, { name: 'Ton Roosendaal' }], ['Blender Institute']]);
+});
+
+test('a title Plex credits no one sends no credits', async () => {
+  const { engine } = routed([['/library/metadata/1', { MediaContainer: { Metadata: [movie({})] } }]]);
+
+  assert.equal('credits' in await engine.call('getMediaDetail', ['1']), false);
+});
+
+test('a version says its codec and the sound its part selects, DTS-HD MA by its profile and Atmos by the track\'s title', async () => {
+  const soundOf = async (media) => {
+    const { engine } = routed([['/library/metadata/1', { MediaContainer: { Metadata: [movie({ Media: [media] })] } }]]);
+    return (await engine.call('getMediaDetail', ['1'])).playbackOptions[0];
+  };
+  const part = (...Stream) => ({ Part: [{ key: '/library/parts/1/1/file.mkv', Stream }] });
+
+  const film = await soundOf({ videoCodec: 'hevc', audioCodec: 'aac', ...part(
+    { streamType: 2, codec: 'aac', channels: 2 },
+    { streamType: 2, codec: 'truehd', channels: 8, selected: true, displayTitle: 'English (TRUEHD 7.1 Atmos)' },
+  ) });
+  assert.equal(film.video.codec, 'hevc');
+  assert.deepEqual(film.audio, { codec: 'truehd', channels: 8, variant: 'atmos' });
+
+  assert.deepEqual((await soundOf(part({ streamType: 2, codec: 'dca', profile: 'ma', channels: 6, default: true }))).audio, { codec: 'dts', channels: 6, variant: 'dtsHdMa' });
+  assert.deepEqual((await soundOf(part({ streamType: 2, codec: 'aac', channels: 2, displayTitle: 'Atmos commentary' }))).audio, { codec: 'aac', channels: 2 }, 'Atmos is no kind of AAC');
+  assert.deepEqual((await soundOf({ audioCodec: 'dca-ma', audioChannels: 8, ...part() })).audio, { codec: 'dts', channels: 8, variant: 'dtsHdMa' }, 'a part with no streams says what its Media sums up');
+  assert.deepEqual(
+    (await soundOf(part({ streamType: 2, codec: 'dca', profile: 'ma', channels: 8, displayTitle: 'English (DTS-HD MA 7.1, Atmos upmix)' }))).audio,
+    { codec: 'dts', channels: 8, variant: 'dtsHdMa' },
+    'Atmos named on a DTS track leaves it DTS-HD MA',
   );
 });

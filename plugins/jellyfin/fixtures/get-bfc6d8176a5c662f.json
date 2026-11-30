@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "https://jellyfin.example.com/Users/fixture-user-id/Items?Recursive=true&IncludeItemTypes=Playlist&Fields=DateCreated%2CDateLastMediaAdded&SortBy=SortName",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "bodyBase64": "eyJJdGVtcyI6W3siSWQiOiJkZTVmOWFkZGI0NmFhZTA5YzljMjE0MjAwZjdkMGRiNyIsIk5hbWUiOiJXZWVrZW5kIE1peCIsIlR5cGUiOiJQbGF5bGlzdCIsIklzRm9sZGVyIjp0cnVlLCJEYXRlQ3JlYXRlZCI6IjIwMjYtMTEtMjZUMjM6MTM6NDkuMDAwMDAwMFoiLCJEYXRlTGFzdE1lZGlhQWRkZWQiOiIyMDI2LTExLTI2VDIzOjEzOjQ5LjMwNzM3MzJaIiwiQ2hpbGRDb3VudCI6NCwiTWVkaWFUeXBlIjoiVmlkZW8ifSx7IklkIjoiNTUyMzcyZjdmMGEyYmM2ODE0NTI4MDZjMjFmOWYyMjYiLCJOYW1lIjoiUm9hZCBTb25ncyIsIlR5cGUiOiJQbGF5bGlzdCIsIklzRm9sZGVyIjp0cnVlLCJEYXRlQ3JlYXRlZCI6IjIwMjYtMTEtMjZUMjM6MTM6NDkuMDAwMDAwMFoiLCJEYXRlTGFzdE1lZGlhQWRkZWQiOiIyMDI2LTExLTI2VDIzOjEzOjQ5LjMyMTY3MjJaIiwiQ2hpbGRDb3VudCI6MiwiTWVkaWFUeXBlIjoiQXVkaW8ifV0sIlRvdGFsUmVjb3JkQ291bnQiOjIsIlN0YXJ0SW5kZXgiOjB9",
+    "setCookie": []
+  }
+}

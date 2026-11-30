@@ -153,7 +153,18 @@ const RESUME = {
 
 // Only an item's own answer carries its streams: the film's detail, and an episode's when it is played.
 const DETAILS = {
-  [MOVIE_ID]: { ...MOVIE, MediaStreams: MOVIE_STREAMS },
+  [MOVIE_ID]: {
+    ...MOVIE,
+    MediaStreams: MOVIE_STREAMS,
+    People: [
+      { Name: 'John Travolta', Id: 'p1', Role: 'Tod Lubitch', Type: 'Actor', PrimaryImageTag: 'pt1' },
+      { Name: 'Glynnis O\'Connor', Id: 'p2', Role: 'Gina Biggs', Type: 'Actor' },
+      { Name: 'Randal Kleiser', Id: 'p3', Type: 'Director', PrimaryImageTag: 'pt3' },
+      { Name: 'Douglas Day Stewart', Id: 'p4', Type: 'Writer' },
+      { Name: 'Joe Raposo', Id: 'p5', Type: 'Composer' },
+    ],
+    Studios: [{ Name: 'Spelling-Goldberg Productions', Id: 's1' }],
+  },
   [SERIES_ID]: SERIES,
   ep1: { ...EPISODES[0], MediaStreams: [subtitle(0, 'ass', 'chi', 'Chinese', { IsForced: true })] },
   ep2: { ...EPISODES[1], MediaStreams: [] },
@@ -211,6 +222,21 @@ const PLAYBACK_INFO = {
   ep1: { PlaySessionId: 'play-session-2', MediaSources: [{ Id: 'ep1', SupportsDirectPlay: true, SupportsTranscoding: true }] },
 };
 
+// Box sets and playlists in the shape Jellyfin 12.4 lists them (Docker, 2026-11-27), fields this plugin does not
+// read left out. A playlist carries its `ChildCount` and `MediaType` unasked; a box set neither.
+export const BOX_SET_ID = 'b0c5e7f1a2d34e56b7c8d9e0f1a2b3c4';
+export const PLAYLIST_ID = 'de5f9addb46aae09c9c214200f7d0db7';
+const LISTS = [
+  { Id: BOX_SET_ID, Name: 'Night Films', Type: 'BoxSet', IsFolder: true, DateCreated: '2026-11-26T23:13:49.0000000Z', DateLastMediaAdded: '0001-01-01T00:00:00.0000000Z', MediaType: 'Unknown', DisplayOrder: 'PremiereDate' },
+  { Id: PLAYLIST_ID, Name: 'Weekend Mix', Type: 'Playlist', IsFolder: true, DateCreated: '2026-11-26T23:13:49.0000000Z', DateLastMediaAdded: '2026-11-26T23:13:49.3073732Z', ChildCount: 4, MediaType: 'Video' },
+  { Id: '552372f7f0a2bc681452806c21f9f226', Name: 'Road Songs', Type: 'Playlist', IsFolder: true, DateCreated: '2026-11-26T23:13:49.0000000Z', DateLastMediaAdded: '2026-11-26T23:13:49.3216722Z', ChildCount: 2, MediaType: 'Audio' },
+];
+// A list's own items are the library's, as a listing gives them: the series' episodes stand for it once.
+const LIST_ITEMS = {
+  [BOX_SET_ID]: [RECOMMENDED.Items[2], MOVIE],
+  [PLAYLIST_ID]: [EPISODES[1], MOVIE, EPISODES[0], RECOMMENDED.Items[2]],
+};
+
 /** Answers the way a server would, picked by what the request is asking for. */
 function bodyFor(url) {
   const { pathname, searchParams } = new URL(url);
@@ -223,6 +249,15 @@ function bodyFor(url) {
   if (pathname.endsWith('/Views')) return VIEWS;
   if (pathname.endsWith('/Items/Resume')) return RESUME;
   if (pathname.endsWith('/Items/Filters')) return FILTERS;
+  const types = (searchParams.get('IncludeItemTypes') || '').split(',');
+  if (types.includes('BoxSet') || types.includes('Playlist')) {
+    const lists = LISTS.filter((list) => types.includes(list.Type));
+    return { Items: lists, TotalRecordCount: lists.length, StartIndex: 0 };
+  }
+  if (LIST_ITEMS[searchParams.get('ParentId')]) {
+    const listed = LIST_ITEMS[searchParams.get('ParentId')];
+    return { Items: listed, TotalRecordCount: listed.length, StartIndex: 0 };
+  }
   if (searchParams.get('IncludeItemTypes') === 'Episode') {
     const episodes = searchParams.get('ParentId') === 'lib-movies' ? [] : EPISODES;
     return { Items: episodes, TotalRecordCount: episodes.length, StartIndex: 0 };
@@ -276,6 +311,10 @@ async function main() {
   // never reaches an episode list or a second library.
   await engine.call('getMediaDetail', [SERIES_ID]);
   await engine.call('getMediaList', ['lib-shows', { page: 1, filters: {} }]);
+  await engine.call('getFilters', ['collections']);
+  await engine.call('getFilters', ['playlists']);
+  await engine.call('getMediaList', ['collections', { page: 1, filters: {} }]);
+  await engine.call('getMediaList', ['playlists', { page: 1, filters: {} }]);
   await engine.call('getStream', ['ep1']);
   await engine.call('getStream', ['ep2']);
   await engine.call('getStream', ['ep3']);

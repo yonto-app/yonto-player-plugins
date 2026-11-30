@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "plex",
   "name": "Plex",
-  "version": "1.11.1",
+  "version": "1.13.0",
   "contractVersion": 23,
   "description": "The Plex servers shared with you, once you log in with a code, or your own server at an address you type.",
   "probeQuery": "bunny",
@@ -62,6 +62,7 @@ const SORT_OPTIONS = Object.keys(SORTS).map((id) => ({ id, name: SORTS[id].name 
 // and a full-bleed backdrop are drawn at on a 1080p screen.
 const POSTER_SIZE = { width: 480, height: 720 };
 const BACKDROP_SIZE = { width: 1920, height: 1080 };
+const PERSON_SIZE = { width: 240, height: 360 };
 
 const PRODUCT = 'Yonto Player';
 
@@ -896,8 +897,39 @@ function videoOf(media) {
   const stream = list((media.Part || [])[0] || {}, 'Stream').find((s) => s.streamType === VIDEO_STREAM_TYPE);
   let range;
   if (stream) range = stream.DOVIPresent === true ? 'dolbyVision' : TRANSFER_RANGES[stream.colorTrc] || 'sdr';
-  const video = { ...(width ? { width } : {}), ...(height ? { height } : {}), ...(range ? { range } : {}) };
+  const codec = VIDEO_CODECS[String(media.videoCodec || '').toLowerCase()];
+  const video = { ...(width ? { width } : {}), ...(height ? { height } : {}), ...(range ? { range } : {}), ...(codec ? { codec } : {}) };
   return Object.keys(video).length > 0 ? { video } : {};
+}
+
+// Plex's codec names, as the contract names them; any other says nothing. `dca` is DTS.
+const VIDEO_CODECS = { h264: 'h264', hevc: 'hevc', vp9: 'vp9', av1: 'av1' };
+const AUDIO_CODECS = {
+  aac: 'aac', mp3: 'mp3', ac3: 'ac3', eac3: 'eac3', dca: 'dts', 'dca-ma': 'dts', dts: 'dts', truehd: 'truehd',
+  flac: 'flac', opus: 'opus', vorbis: 'vorbis', alac: 'alac', wmav2: 'wma', wmapro: 'wma',
+};
+const AUDIO_STREAM_TYPE = 2;
+
+// What a track is beyond its codec: DTS-HD MA by Plex's `ma` profile or its `dca-ma` codec, and Atmos where the
+// track's own title names it, since Plex has no field of its own for it.
+function variantOf(codecName, profile, track) {
+  const titles = [track.displayTitle, track.extendedDisplayTitle, track.title].filter((t) => typeof t === 'string').join(' ');
+  if (/\bAtmos\b/i.test(titles) && ['truehd', 'eac3'].includes(AUDIO_CODECS[codecName])) return 'atmos';
+  if (/DTS:X/i.test(titles) && AUDIO_CODECS[codecName] === 'dts') return 'dtsX';
+  if (codecName === 'dca-ma' || (AUDIO_CODECS[codecName] === 'dts' && profile === 'ma')) return 'dtsHdMa';
+  return undefined;
+}
+
+// A version's sound: the track its part selects or marks as default, else its first, else what the `Media` sums up.
+function audioOf(media) {
+  const tracks = list((media.Part || [])[0] || {}, 'Stream').filter((s) => s.streamType === AUDIO_STREAM_TYPE);
+  const track = tracks.find((t) => t.selected === true) || tracks.find((t) => t.default === true) || tracks[0];
+  const codecName = String((track ? track.codec : media.audioCodec) || '').toLowerCase();
+  const codec = AUDIO_CODECS[codecName];
+  const channels = positive(track ? track.channels : media.audioChannels);
+  const variant = variantOf(codecName, track ? track.profile : media.audioProfile, track || {});
+  const audio = { ...(codec ? { codec } : {}), ...(channels ? { channels } : {}), ...(variant ? { variant } : {}) };
+  return Object.keys(audio).length > 0 ? { audio } : {};
 }
 
 function positive(value) {
@@ -919,6 +951,7 @@ function movieOptions(target, item) {
       ? `${target.prefix}${item.ratingKey}${VERSION_SEPARATOR}${media.id}`
       : `${target.prefix}${item.ratingKey}`,
     ...videoOf(media),
+    ...audioOf(media),
   }));
 }
 
@@ -946,6 +979,29 @@ function episodeOptions(target, episodes) {
 // database by them, and a guessed season would ask about another episode.
 function episodeNumberOf(episode) {
   return Number.isInteger(episode.parentIndex) && Number.isInteger(episode.index) ? { episode: episode.index } : {};
+}
+
+// The contract's bounds on `credits`: the first of the cast as billed, and of each other part.
+const MAX_CAST = 50;
+const MAX_CREDITED_NAMES = 10;
+
+function isName(value) {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+// A detail's `Role`, `Director` and `Writer` are tags in billing order; a tag's `thumb` is usually
+// Plex's own address, which the server's transcoder fetches like any other picture.
+function creditsOf(target, item) {
+  const withPhoto = (tag) => {
+    const photoUrl = imageUrl(target, tag.thumb, PERSON_SIZE);
+    return { name: tag.tag, ...(photoUrl ? { photoUrl } : {}) };
+  };
+  const tags = (key) => list(item, key).filter((tag) => isName(tag.tag)).slice(0, MAX_CREDITED_NAMES).map(withPhoto);
+  const cast = list(item, 'Role').filter((role) => isName(role.tag)).slice(0, MAX_CAST)
+    .map((role) => ({ ...withPhoto(role), ...(isName(role.role) ? { role: role.role } : {}) }));
+  const studios = isName(item.studio) ? [item.studio] : [];
+  const parts = Object.entries({ cast, directors: tags('Director'), writers: tags('Writer'), studios }).filter(([, names]) => names.length > 0);
+  return parts.length > 0 ? { credits: Object.fromEntries(parts) } : {};
 }
 
 async function metadataOf(mediaId) {
@@ -1025,6 +1081,7 @@ export default {
       ...toSummary(target, item),
       genres: list(item, 'Genre').map((genre) => genre.tag),
       synopsis: item.summary || '',
+      ...creditsOf(target, item),
       playbackOptions: options,
     };
   },

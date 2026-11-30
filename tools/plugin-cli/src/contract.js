@@ -103,7 +103,9 @@ export const MANIFEST_FACTS = {
  * (contract 27), what its copy is, is one more: an older app drops it and says nothing of the format.
  *
  * `getCategories.home` (contract 30) is a category saying it is not for Home. An older app drops
- * it and makes a shelf of it.
+ * it and makes a shelf of it. A title's `credits` (contract 31) is one more on `getMediaDetail`: an
+ * older app drops it and shows only what the online lookup found. A playback option's `audio` and its
+ * `video.codec` (contract 32) are two more: an older app drops them and says the copy's size and range alone.
  */
 export const RESULT_FIELDS = {
   FILTER_INIT: 'getFilters.init',
@@ -115,6 +117,9 @@ export const RESULT_FIELDS = {
   STREAM_SESSION: 'getMediaDetail.stream.session',
   VIDEO: 'getMediaDetail.video',
   CATEGORY_HOME: 'getCategories.home',
+  CREDITS: 'getMediaDetail.credits',
+  AUDIO: 'getMediaDetail.audio',
+  VIDEO_CODEC: 'getMediaDetail.video.codec',
 };
 
 const ajv = new Ajv2020({ allErrors: true, strict: false });
