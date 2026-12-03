@@ -237,6 +237,9 @@ const LIST_ITEMS = {
   [PLAYLIST_ID]: [EPISODES[1], MOVIE, EPISODES[0], RECOMMENDED.Items[2]],
 };
 
+// `/System/Info/Public` in the shape 10.10 answers it, fields this plugin does not read left out.
+const SYSTEM_INFO = { ServerName: 'Living room', Version: '10.10.7', ProductName: 'Jellyfin Server', Id: 'f1c2d3e4a5b6c7d8e9f0a1b2c3d4e5f6' };
+
 /** Answers the way a server would, picked by what the request is asking for. */
 function bodyFor(url) {
   const { pathname, searchParams } = new URL(url);
@@ -246,6 +249,7 @@ function bodyFor(url) {
     const items = SEGMENTS[pathname.split('/MediaSegments/')[1]] ?? [];
     return { Items: items, TotalRecordCount: items.length, StartIndex: 0 };
   }
+  if (pathname.endsWith('/System/Info/Public')) return SYSTEM_INFO;
   if (pathname.endsWith('/Views')) return VIEWS;
   if (pathname.endsWith('/Items/Resume')) return RESUME;
   if (pathname.endsWith('/Items/Filters')) return FILTERS;
@@ -307,6 +311,7 @@ async function main() {
   await engine.call('search', [manifest.probeQuery]);
   await engine.call('getRecommendations', []);
   await engine.call('getContinueWatching', []);
+  await engine.call('getSourceName', []);
   // Neither is on doctor's path: it stops at the first item of the first category, so it
   // never reaches an episode list or a second library.
   await engine.call('getMediaDetail', [SERIES_ID]);

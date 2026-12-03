@@ -288,6 +288,11 @@
         }
       }
     },
+    "getSourceName": {
+      "$comment": "What the source calls itself, such as a media server's own name, which names a source the viewer left unnamed. No `name` is a source with no name of its own.",
+      "type": "object",
+      "properties": { "name": { "type": "string" } }
+    },
     "getStream": {
       "$comment": "What a `track` token redeems to. The same `$defs/stream` an option carries directly, never another option: an option that came back could carry another token, and nothing would bound the redemption. A source that cannot produce a URL throws rather than answering without one — an absent `url` fails this schema and is reported as a malformed result, which is the sentence its author can act on.",
       "$ref": "#/$defs/stream"

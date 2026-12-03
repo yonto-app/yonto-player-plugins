@@ -121,6 +121,11 @@ A film's option also carries `video.codec` from that stream's `Codec` (`h264`, `
 From the detail's `People` and `Studios`, which the detail asks for by name (a real Emby server sent them on one item whatever `Fields` said, 2026-11-29): an `Actor` or `GuestStar` is the cast, in the server's order, with `Role` as the role and the person's `Primary` image by its tag as the photo, unsigned like a poster; a `Director` and a `Writer` are the crew, each with their picture the same way, and a producer or composer is left out. The recorded detail fixtures were re-keyed by hand to the new `Fields` and carry no people, so the tests script their own.
 At most 50 of the cast and 10 of each other part are sent, and a title with none sends no `credits`. Declared at 23 still.
 
+## The server's name
+
+`getSourceName` answers `ServerName` from `/emby/System/Info/Public`, on the address `reach()` settled, which needs no sign-in; a source the viewer left unnamed is renamed after it once saved.
+It has no contract version, since an older app never asks.
+
 ## What the device plays (2026-10-24)
 
 `docs/design/2026-10-24-a-server-converts-what-the-device-cannot-play.md` is the design, and `plugins/jellyfin/AGENTS.md`'s section of the same name the pattern this follows; this records what Emby does differently.
@@ -167,5 +172,6 @@ The recording library's clips matched nothing, so their `ProviderIds` were empty
 For external subtitles the film detail (`Items/9`) and the series detail were re-keyed by hand to their `MediaSources` requests, the film's source given subtitle streams in the shape 4.9.3 answered with (a default SRT and a SAMI beside it, with a PGS file and a track inside it that are not offered), and the first episode's own answer (`Items/13?Fields=MediaSources`, `getStream`'s request) written from its recorded listing entry with a SRT and a forced ASS: hand-written in a real server's shape, not recorded.
 For contract 23 the fixtures were re-keyed by hand, not re-recorded: every item request gained `EnableUserData=true` (so each file is renamed to the hash of its new request), the episode listing's two episodes got a resume point (750 s) and a not-played mark, `Test Pattern` in the movies listing got a played mark, and the Resume answer was written to match. The recorded 4.10 bodies already carried `UserData` (a played flag, no date), so the rest is as recorded.
 For segments the item requests that ask for `MediaSources` gained `Chapters` and were re-keyed by hand, and the film's (`Items/9`) and an episode's (`Items/13`) answers gained a `Chapters` array with `IntroStart`, `IntroEnd` and `CreditsStart` marks written from forum posts, not recorded.
+For the server's name `get-6b3af786f76df471.json`, `/emby/System/Info/Public`, was written by hand in the shape 4.10 answers it, not recorded.
 For an earlier issue the lists `getCategories` reads (a box set, a video playlist of four and a music one) and their two counts were written by hand in the shape 4.10.2 answered with, through the plugin and the record transport so they are keyed by its own requests; what a list holds is a scripted server in `emby.test.js`, over the recorded library's items.
 For the converted stream a film became a `track`, so `get-c2fa2b3f3e04c310.json` (the film's own `Items/9?Fields=MediaSources,Chapters`, `getStream`'s request) was written from the recorded film detail's answer, re-keyed by hand; the decision itself is tested against a scripted server, in the shape 4.10 answered with.

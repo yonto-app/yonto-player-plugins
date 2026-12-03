@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "plex",
   "name": "Plex",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "contractVersion": 23,
   "description": "The Plex servers shared with you, once you log in with a code, or your own server at an address you type.",
   "probeQuery": "bunny",
@@ -1031,6 +1031,14 @@ export default {
       : (await sharedOnly()).map(sharedLibrary);
     const pick = yonto.subSource();
     return { items, activeId: (items.find((item) => item.id === pick) || items[0]).id };
+  },
+
+  // A typed server's own name, which names a source left unnamed; signed in with none typed, the
+  // source is the account's servers, which have no one name.
+  async getSourceName() {
+    if (!typedServer()) return {};
+    const name = (await ask(typedTarget(), '/', 'server name')).friendlyName;
+    return typeof name === 'string' ? { name } : {};
   },
 
   async getCategories() {

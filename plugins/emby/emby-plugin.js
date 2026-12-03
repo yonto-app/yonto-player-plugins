@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "emby",
   "name": "Emby",
-  "version": "1.11.1",
+  "version": "1.12.0",
   "contractVersion": 23,
   "description": "An Emby media server, reached with an ordinary login or with a server-generated API key. Not affiliated with Emby.",
   "probeQuery": "pattern",
@@ -1034,6 +1034,19 @@ async function seriesNamed(ids) {
 }
 
 export default {
+  // What the server calls itself, which names a source left unnamed; no sign-in needed.
+  async getSourceName() {
+    await reach();
+    const response = await send(`${base()}/emby/System/Info/Public`, { headers: { Accept: 'application/json' } });
+    if (response.status < 200 || response.status >= 300) return {};
+    try {
+      const name = JSON.parse(response.body)?.ServerName;
+      return typeof name === 'string' ? { name } : {};
+    } catch {
+      return {};
+    }
+  },
+
   async getCategories() {
     const libraries = items(await get(['Users', ME, 'Views'], 'views'))
       .filter((item) => LIBRARY_COLLECTION_TYPES.indexOf(item.CollectionType) !== -1)

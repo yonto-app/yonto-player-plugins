@@ -1,0 +1,14 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "https://emby.example.com/emby/System/Info/Public",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "bodyBase64": "eyJMb2NhbEFkZHJlc3MiOiJodHRwczovL2VtYnkuZXhhbXBsZS5jb20iLCJTZXJ2ZXJOYW1lIjoiTGl2aW5nIHJvb20iLCJWZXJzaW9uIjoiNC4xMC4yLjAiLCJQcm9kdWN0TmFtZSI6IkVtYnkgU2VydmVyIiwiSWQiOiJmaXh0dXJlLXNlcnZlci1pZCJ9"
+  }
+}

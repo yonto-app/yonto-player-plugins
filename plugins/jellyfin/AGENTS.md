@@ -187,6 +187,11 @@ A film's option also carries `video.codec` from its video stream's `Codec` (`h26
 From the detail's `People` and `Studios`, asked for in `Fields`: an `Actor` or `GuestStar` is the cast, in the server's order, with `Role` as the role and the person's `Primary` image by its tag as the photo, which the app asks with `getImageHeaders()` like a poster; a `Director` and a `Writer` are the crew, each with their picture the same way, and a producer or composer is left out. The fixtures' film has two actors, a director, a writer, a composer and a studio, written into `write-jellyfin-fixtures.js`.
 At most 50 of the cast and 10 of each other part are sent, and a title with none sends no `credits`. Declared at 23 still.
 
+## The server's name
+
+`getSourceName` answers `ServerName` from `/System/Info/Public`, on the address `reach()` settled, which needs no sign-in; a source the viewer left unnamed is renamed after it once saved.
+It has no contract version, since an older app never asks.
+
 ## What the device plays (2026-10-24)
 
 The design is `docs/design/2026-10-24-a-server-converts-what-the-device-cannot-play.md`; the manifest declares `deviceProfile`, so a player's `getStream(track, { device })` asks the server to decide.

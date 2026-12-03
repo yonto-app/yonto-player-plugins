@@ -11,6 +11,8 @@ test('the contract methods are listed in the order doctor calls them', () => {
     'getStream',
     // Contract 23's exports. Nothing feeds them, and `doctor` never calls the writers.
     'getContinueWatching', 'reportPlayback', 'setPlayed',
+    // A read with no version of its own.
+    'getSourceName',
     // After the library, not before it: activeId is what a source is reading.
     'getSubSources',
   ]);

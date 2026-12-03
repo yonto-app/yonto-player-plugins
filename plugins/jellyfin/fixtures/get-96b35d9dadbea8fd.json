@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "https://jellyfin.example.com/System/Info/Public",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "bodyBase64": "eyJTZXJ2ZXJOYW1lIjoiTGl2aW5nIHJvb20iLCJWZXJzaW9uIjoiMTAuMTAuNyIsIlByb2R1Y3ROYW1lIjoiSmVsbHlmaW4gU2VydmVyIiwiSWQiOiJmMWMyZDNlNGE1YjZjN2Q4ZTlmMGExYjJjM2Q0ZTVmNiJ9",
+    "setCookie": []
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "http://localhost:18400/",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "bodyBase64": "eyJNZWRpYUNvbnRhaW5lciI6eyJzaXplIjowLCJmcmllbmRseU5hbWUiOiJMaXZpbmcgcm9vbSIsIm1hY2hpbmVJZGVudGlmaWVyIjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyIsInZlcnNpb24iOiIxLjQzLjQuMTAzODkifX0="
+  }
+}

@@ -8,5 +8,6 @@
   "getStream",
   "getContinueWatching",
   "reportPlayback",
-  "setPlayed"
+  "setPlayed",
+  "getSourceName"
 ]

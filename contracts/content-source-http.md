@@ -338,6 +338,7 @@ own business:
 | `getSubSources()` | none — which one is active is the host's to say, and it says it through `yonto.subSource()` rather than as an argument here |
 | `getStream(token, request?)` | **a `track` this source itself issued**, verbatim — the string off one of its own `playbackOptions`, never anything a host composed — then, only for a manifest that declares `deviceProfile` and only when the host is about to play the stream, **one request object** `{ device, start? }`; see *What the device plays* |
 | `getContinueWatching()` | none |
+| `getSourceName()` | none |
 | `reportPlayback(report)` | **one report object** — `{ mediaId, optionId?, event, paused, position, duration?, finished?, session? }`; see *Play state and subtitles* |
 | `setPlayed(change)` | **one change object** — `{ mediaId, optionId?, played }`; see *Play state and subtitles* |
 | `getImageHeaders()` | none — the one method with no `ContentSourceAdapter` counterpart, since what it answers is used by the app's image loader rather than by the source interface |
@@ -1140,6 +1141,7 @@ are optional, and a host that finds one absent carries on as the table says.
 | `getSubSources` | optional | one library, no picker |
 | `getStream` | optional | a `track` option fails as unavailable; `lint` refuses the export without `playbackTokens` |
 | `getContinueWatching` | optional | the server's list is not shown |
+| `getSourceName` | optional | a source left unnamed keeps the name made from its kind and address |
 | `reportPlayback` | optional | nothing is reported to the server |
 | `setPlayed` | optional | the viewer cannot mark a title on the server |
 
@@ -1485,6 +1487,18 @@ Optional. Answers the server's own continue-watching list:
 ```
 
 Each item is a summary with an optional `optionId` naming the option to resume.
+It is a read, so `doctor` calls it.
+
+### `getSourceName()`
+
+Optional. Answers what the source calls itself, such as a media server's own name:
+
+```jsonc
+{ "name": "Living room" }
+```
+
+A host asks once, when a source the viewer left unnamed is saved, and renames it after the answer unless the viewer renamed it meanwhile; no `name` keeps the name it was saved with.
+It has no version of its own: an older app never asks, so exporting it requires none.
 It is a read, so `doctor` calls it.
 
 ### `reportPlayback(report)` and `setPlayed(change)`

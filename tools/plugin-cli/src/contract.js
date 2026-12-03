@@ -14,6 +14,8 @@ export const METHODS = [
   // Exported methods of contract 23. `doctor` calls the two readers and never the writer, and
   // `getSubSources` stays last for the reason below.
   'getContinueWatching', 'reportPlayback', 'setPlayed',
+  // No version of its own: an older app never asks, and names an unnamed source as it always did.
+  'getSourceName',
   // Last, though it reads like a thing to ask first: `doctor` walks this list in order, and
   // `activeId` is the library a source *is reading* rather than the one it means to try.
   // Asked before anything had been read, it named the site a walk was about to start from —

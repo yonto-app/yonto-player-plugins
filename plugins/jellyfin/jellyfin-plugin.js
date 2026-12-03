@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "jellyfin",
   "name": "Jellyfin",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "contractVersion": 23,
   "description": "A Jellyfin media server, reached with an ordinary login or with a server-generated API key.",
   "probeQuery": "bubble",
@@ -1238,6 +1238,19 @@ export default {
     // Genuinely stale: this is the token that was refused, and nothing else has renewed it.
     await forgetSession(token);
     return { renewable: true };
+  },
+
+  // What the server calls itself, which names a source left unnamed; no sign-in needed.
+  async getSourceName() {
+    await reach();
+    const response = await send(`${base()}/System/Info/Public`, { headers: { Accept: 'application/json' } });
+    if (response.status < 200 || response.status >= 300) return {};
+    try {
+      const name = JSON.parse(response.body)?.ServerName;
+      return typeof name === 'string' ? { name } : {};
+    } catch {
+      return {};
+    }
   },
 
   async getCategories() {

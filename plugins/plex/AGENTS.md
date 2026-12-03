@@ -133,6 +133,11 @@ A version also carries `video.codec` from its `Media`'s `videoCodec`, and `audio
 From the detail's `Role`, `Director` and `Writer` tags and its `studio`, which a detail sends unasked: a tag's `tag` is the name, a role's `role` the character, and a tag's `thumb`, usually an address on Plex's own image host, goes through the server's photo transcoder like a poster, so the app signs it the same way. Checked against hand-written answers only, with no real server.
 At most 50 of the cast and 10 of each other part are sent, and a title with none sends no `credits`. Declared at 23 still.
 
+## The server's name
+
+`getSourceName` answers a typed server's `friendlyName` from `/`, with the typed token, signed in through plex.tv beside it or not, since the typed server is the one the viewer named; signed in with no server typed, the source is the account's servers, so it answers no name and an unnamed source stays Plex.
+It has no contract version, since an older app never asks.
+
 ## What the device plays (2026-10-24)
 
 `docs/design/2026-10-24-a-server-converts-what-the-device-cannot-play.md` is the design; Jellyfin's and Emby's `AGENTS.md` have the same section for their servers.
@@ -172,6 +177,8 @@ Its libraries were two Blender titles and a two-episode show made from 20-second
 An unclaimed server answers every request whatever token it carries, so a refused token has never been seen from a real server here; `test/plex.test.js` scripts it.
 
 For external subtitles the film's detail gained an external SRT stream, and `get-b7bab93c7ac6b47f.json` (an episode's own detail, `/library/metadata/6`) was written from the recorded `allLeaves` item with the streams a 1.43.4 server lists for an episode (SRT, a forced ASS and a SAMI, which is not offered): hand-written in a real server's shape, not recorded.
+
+`get-91a18714dcc88bbd.json` (`/`, the server's `friendlyName`, for `getSourceName`) is hand-written in the shape Plex documents for the server's root, not recorded.
 
 `fixtures/linked/resources.json` is **NOT A RECORDING**: the account's server list written by hand from Plex's documentation, since there is no account to record one (two shared servers, one owned, a player; documentation addresses, made-up tokens).
 `test/plex.test.js` and `JsPlexPluginAdapterTest` answer the host's discovery with it and serve each shared server the recordings above under its own address.

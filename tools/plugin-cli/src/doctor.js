@@ -134,6 +134,7 @@ export async function runDoctor({
     // host that made one up would be asking a question no source can answer.
     getStream: () => [trackToken],
     getContinueWatching: () => [],
+    getSourceName: () => [],
   };
   const needs = {
     getFilters: () => categoryId,
@@ -543,6 +544,7 @@ function describe(method, result) {
     return `${items.length} ${items.length === 1 ? 'library' : 'libraries'}` +
       `${down === 0 ? '' : ` (${down} unavailable)`}, reading ${active ? active.name : 'none'}`;
   }
+  if (method === 'getSourceName') return result?.name ? `named ${result.name}` : 'no name of its own';
   if (method === 'getContinueWatching') {
     const count = result?.items?.length ?? 0;
     return `${count} item${count === 1 ? '' : 's'}`;
