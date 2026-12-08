@@ -76,14 +76,6 @@ test('a title the server matched carries its database ids, and one it did not ca
   assert.deepEqual(detail.ids, { tmdb: '9002', imdb: 'tt9000002' });
 });
 
-test('recommendations ask for the rating they rank by, and drop the unrated', async () => {
-  const { engine, requests } = replayed();
-  const picks = await engine.call('getRecommendations', []);
-
-  assert.ok(requests[0].url.includes('Fields=ProductionYear%2COfficialRating%2CProviderIds%2CCommunityRating'), requests[0].url);
-  assert.deepEqual(picks.map((p) => p.title), ['Pioneer Clips', 'Test Pattern']);
-});
-
 test('search sends SearchTerm', async () => {
   const { engine, requests } = replayed();
   const found = await engine.call('search', ['pattern']);
@@ -365,7 +357,7 @@ test('a refused password is sent once, and the calls after it are refused here',
   const { engine } = hostFor(withPassword, transport);
 
   const said = [];
-  for (const method of ['getCategories', 'getCategories', 'getRecommendations']) {
+  for (const method of ['getCategories', 'getCategories', 'search']) {
     await assert.rejects(() => engine.call(method, []), (error) => {
       assert.equal(error.code, Code.UNAUTHENTICATED);
       return said.push(error.message) > 0;

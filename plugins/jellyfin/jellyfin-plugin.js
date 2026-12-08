@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "jellyfin",
   "name": "Jellyfin",
-  "version": "1.18.0",
+  "version": "1.19.0",
   "contractVersion": 23,
   "description": "A Jellyfin media server, reached with an ordinary login or with a server-generated API key.",
   "probeQuery": "bubble",
@@ -60,7 +60,6 @@
 // it. 500 comfortably covers a typical personal library; the real fix is paging in
 // ContentRepository/MainViewModel/MediaShelf, not a bigger number here.
 const PAGE_SIZE = 500;
-const RECOMMENDATION_COUNT = 10;
 const CONTINUE_WATCHING_COUNT = 30;
 const TICKS_PER_SECOND = 10000000;
 
@@ -268,7 +267,7 @@ const SESSION_KEY = 'session';
  *
  * Without this a wrong password is retried on every call, and there are five before a viewer
  * has done anything: the status probe builds an adapter and asks for artwork headers and a
- * health check, then Home builds another and does the same plus recommendations. Jellyfin's
+ * health check, then Home builds another and does the same plus its shelves. Jellyfin's
  * default maximum failed attempts is 3 for an ordinary account, and reaching it **disables
  * the account** — recoverable only by the administrator this whole feature exists to avoid
  * needing. So the first refusal is remembered and the rest are refused locally.
@@ -1399,21 +1398,5 @@ export default {
       EnableUserData: 'true',
       Limit: String(PAGE_SIZE),
     })).map(toSummary);
-  },
-
-  // The library's best-rated titles stand in for a ranking. Jellyfin sorts unrated items in
-  // with the rest, so they are dropped here rather than shown as somebody's picks.
-  async getRecommendations() {
-    return items(await get(['Users', ME, 'Items'], 'recommendations', {
-      Recursive: 'true',
-      IncludeItemTypes: ALL_ITEM_TYPES,
-      Fields: LIST_ITEM_FIELDS,
-      EnableUserData: 'true',
-      SortBy: 'CommunityRating',
-      SortOrder: 'Descending',
-      Limit: String(RECOMMENDATION_COUNT),
-    }))
-      .filter((item) => item.CommunityRating !== undefined && item.CommunityRating !== null)
-      .map(toSummary);
   },
 };

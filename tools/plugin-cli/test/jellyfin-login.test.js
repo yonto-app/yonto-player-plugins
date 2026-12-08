@@ -370,14 +370,14 @@ test('artwork is signed with a logged-in session too, and with nothing when ther
 test('a refused password is offered once, not on every call that follows', async () => {
   // The dangerous one. Five calls happen before a viewer has done anything — the status
   // probe builds an adapter and asks for artwork headers and a health check, then Home
-  // builds another and does the same plus recommendations. Jellyfin's default maximum failed
+  // builds another and does the same plus its shelves. Jellyfin's default maximum failed
   // attempts is 3 for an ordinary account, and reaching it *disables the account*, which
   // only the administrator this feature exists to avoid needing can undo.
   const transport = scripted({ 'POST AuthenticateByName': { status: 401, headers: {}, bodyBase64: body({}) } });
   const engine = hostFor(withPassword, transport);
 
   const said = [];
-  for (const method of ['getCategories', 'getCategories', 'getRecommendations']) {
+  for (const method of ['getCategories', 'getCategories', 'search']) {
     await assert.rejects(() => engine.call(method, []), (error) => said.push(error.message) > 0);
   }
   // The same sentence whether the server or this plugin refused it, since the error screen

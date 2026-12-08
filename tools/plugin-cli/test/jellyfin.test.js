@@ -171,12 +171,6 @@ test('an episode with no artwork of its own borrows the series backdrop', async 
   assert.ok(episode.backdropUrl.includes('tag=pioneerBackdropTag'));
 });
 
-test('unrated titles are dropped from recommendations rather than shown as picks', async () => {
-  const picks = await engine().engine.call('getRecommendations', []);
-
-  assert.deepEqual(picks.map((p) => p.id), [MOVIE_ID, 'm2']);
-});
-
 test('the api key travels as a header and never in a url', async () => {
   const { engine: e, requests } = engine();
   const detail = await e.call('getMediaDetail', [MOVIE_ID]);

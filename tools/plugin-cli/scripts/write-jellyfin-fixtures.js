@@ -309,7 +309,6 @@ async function main() {
   await engine.call('getMediaList', ['lib-movies', { page: 1, filters: {} }]);
   await engine.call('getMediaDetail', [MOVIE_ID]);
   await engine.call('search', [manifest.probeQuery]);
-  await engine.call('getRecommendations', []);
   await engine.call('getContinueWatching', []);
   await engine.call('getSourceName', []);
   // Neither is on doctor's path: it stops at the first item of the first category, so it

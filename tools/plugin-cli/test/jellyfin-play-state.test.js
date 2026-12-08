@@ -73,11 +73,10 @@ test('every item call asks for user data by name', async () => {
   const engine = engineFor(withKey, transport);
   await engine.call('getMediaList', ['lib', { page: 1, filters: {} }]);
   await engine.call('search', ['x']);
-  await engine.call('getRecommendations', []);
 
   // The newest episodes are read for their series alone, which is asked for with the user data.
   const titles = transport.calls.filter((call) => !newestEpisodes(call));
-  assert.equal(titles.length, 4);
+  assert.equal(titles.length, 3);
   assert.ok(titles.some((call) => call.url.includes('Ids=s1')));
   assert.ok(titles.every((call) => call.url.includes('EnableUserData=true')), 'user data is asked for');
 });

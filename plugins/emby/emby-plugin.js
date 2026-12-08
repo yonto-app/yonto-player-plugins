@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "emby",
   "name": "Emby",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "contractVersion": 23,
   "description": "An Emby media server, reached with an ordinary login or with a server-generated API key. Not affiliated with Emby.",
   "probeQuery": "pattern",
@@ -47,7 +47,6 @@
 
 // Home only ever asks for page 1, so this caps what a shelf can show (see jellyfin's AGENTS.md).
 const PAGE_SIZE = 500;
-const RECOMMENDATION_COUNT = 10;
 const CONTINUE_WATCHING_COUNT = 30;
 const TICKS_PER_SECOND = 10000000;
 
@@ -76,7 +75,6 @@ const SORT_OPTIONS = Object.keys(SORTS).map((id) => ({ id, name: SORTS[id].name 
 
 // A listing leaves these out unless they are named, CommunityRating included (unlike Jellyfin).
 const LIST_ITEM_FIELDS = 'ProductionYear,OfficialRating,ProviderIds';
-const RANKED_ITEM_FIELDS = `${LIST_ITEM_FIELDS},CommunityRating`;
 const DETAIL_ITEM_FIELDS = 'Genres,Overview,ProductionYear,OfficialRating,ProviderIds,People,Studios,MediaSources,Chapters';
 // The media source carries the subtitle files and the id their address needs.
 const STREAM_FIELDS = 'MediaSources,Chapters';
@@ -1185,20 +1183,5 @@ export default {
       EnableUserData: 'true',
       Limit: String(PAGE_SIZE),
     })).map(toSummary);
-  },
-
-  // The best-rated titles, with unrated ones dropped rather than shown as picks.
-  async getRecommendations() {
-    return items(await get(['Users', ME, 'Items'], 'recommendations', {
-      Recursive: 'true',
-      IncludeItemTypes: ALL_ITEM_TYPES,
-      Fields: RANKED_ITEM_FIELDS,
-      EnableUserData: 'true',
-      SortBy: 'CommunityRating',
-      SortOrder: 'Descending',
-      Limit: String(RECOMMENDATION_COUNT),
-    }))
-      .filter((item) => item.CommunityRating !== undefined && item.CommunityRating !== null)
-      .map(toSummary);
   },
 };

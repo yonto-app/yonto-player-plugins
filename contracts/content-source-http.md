@@ -260,14 +260,17 @@ by the host's own parser and cannot be.
 { "items": [ /* MediaSummary */ ] }
 ```
 
-- What the source ranks highest right now, best first: a hot list, its
-  top-rated titles, an editor's picks. The app's Home carousel shows them with
+- The source's own featured list right now, best first: a hot list, its
+  banner, an editor's picks. Not a library's titles sorted by rating, which made
+  the same banner for good: a media server leaves this out.
+  The app's Home carousel shows them with
   their rank, in the order given and without dropping any — a title with no
   artwork draws a flat field rather than being left out, because removing it
   renumbered the ones below it and the app would have been publishing its own
   positions as the source's.
-- Optional: `404` means the server has no ranking, and the app falls back to
-  page 1 of each category's listing. `200` with `"items": []` means the same.
+- Optional: `404` means the server has no ranking, and the app mixes its hero
+  from page 1 of each category's listing, afresh each day and each launch.
+  `200` with `"items": []` means the same.
   Not "the latest": this endpoint is the only place ordering is promised, and
   `media?page=1` promises none.
 

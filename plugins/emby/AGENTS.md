@@ -10,7 +10,7 @@ Hence *Not affiliated with Emby* in the manifest's description.
 
 ## Files
 
-- `emby-plugin.js` — the plugin: the five required methods plus `getRecommendations` and, since contract 23, `getContinueWatching`, `reportPlayback` and `setPlayed`.
+- `emby-plugin.js` — the plugin: the five required methods plus, since contract 23, `getContinueWatching`, `reportPlayback` and `setPlayed`.
 - `fixtures/` and `doctor.json` — recorded from a real server, see *Fixtures*.
 - `tools/plugin-cli/test/emby.test.js` — the fixtures replayed, plus a scripted server for the sign-in.
 - `tools/plugin-cli/test/emby-play-state.test.js` — the play state: reads replayed, writes against a scripted server.
@@ -33,7 +33,8 @@ One trap setting that server up through its API: a library made with `POST /Libr
 - **Signing in again with the same device id hands back the same token**, rather than replacing the session as Jellyfin does.
 - **Six wrong passwords in a row did not lock a default non-admin account**, and the right one still worked after them. The refused-credential fingerprint stays anyway: it costs nothing, and a server can be set up to lock.
 - **The `/emby` prefix is not required on 4.10**: bare paths answer the same. Every call uses it anyway, because it is what the spec's server URL says, and a viewer who typed an address ending in `/emby` has that stripped rather than doubled.
-- **A listing leaves out `ProductionYear`, `OfficialRating` and `CommunityRating` unless `Fields` names them.** The last is where Emby differs from Jellyfin: without it every item is unrated and recommendations are empty. A detail call returns everything whether asked or not; `Fields` is sent there anyway.
+- **No `getRecommendations`.** A server has no featured list of its own, and its best-rated ten stood in for one, the same banner for good; Home mixes one out of the shelves instead, as it does for Jellyfin and Plex.
+- **A listing leaves out `ProductionYear`, `OfficialRating` and `CommunityRating` unless `Fields` names them.** The last is where Emby differs from Jellyfin, which sends it unasked; nothing here asks for it now. A detail call returns everything whether asked or not; `Fields` is sent there anyway.
 - **`ProviderIds` is the title's `ids`**: `Tmdb`, `Imdb` and `Tvdb`, each present only when the server matched the title, and `{}` when it matched none (the Docker library's generated clips). A listing needs it named in `Fields`, like the rest.
 - **Emby has no `/Items/Filters`** (404). Filters are `GET /emby/Genres` and `GET /emby/Years`, each with `UserId`, `ParentId`, `IncludeItemTypes` and `Recursive`, and each answers `Items` of `{Name}`. `Genres=` and `Years=` on the item listing take those names.
 - **`SearchTerm` and `searchTerm` both match**, so the query binding ignores case. The plugin sends Emby's spelling.
@@ -55,7 +56,6 @@ Not checked: Emby Connect, which is not used. `PlaybackInfo` and its HLS convers
 | `getMediaDetail` | `GET /emby/Users/{userId}/Items/{id}`, then `?ParentId={id}&IncludeItemTypes=Episode` for a series; a film and each episode a `track` |
 | `getStream` | `GET /emby/Users/{userId}/Items/{id}?Fields=MediaSources,Chapters` of the film or episode; with the device, then `GET /emby/Registrations/premiere` and `POST /emby/Items/{id}/PlaybackInfo?UserId` |
 | `search` | `GET /emby/Users/{userId}/Items?SearchTerm&Recursive` |
-| `getRecommendations` | `GET /emby/Users/{userId}/Items?SortBy=CommunityRating&SortOrder=Descending&Limit=10`, unrated dropped |
 | `getContinueWatching` | `GET /emby/Users/{userId}/Items/Resume?Limit&MediaTypes=Video`, unfinished places only |
 | `reportPlayback` | `POST /emby/Sessions/Playing`, `/Playing/Progress`, `/Playing/Stopped` |
 | `setPlayed` | `POST` or `DELETE /emby/Users/{userId}/PlayedItems/{id}` |
@@ -168,7 +168,7 @@ Recorded with `doctor --record` and `run … --record` against the Docker server
 Then the recording machine's address was replaced with `https://emby.example.com` and the user id with `fixture-user-id`, in each request and body, and each file renamed to the hash of its new request; `doctor.json` names those same values, and its `apiKey` is a placeholder the replay never compares.
 To re-record, point `YONTO_PLUGIN_CONFIG` at an Emby of your own with an API key and user id, record, and rewrite the address and user id the same way.
 `probeQuery` is `pattern`, a title in that library.
-The recording library's clips matched nothing, so their `ProviderIds` were empty: `Test Pattern` and `Blue Hour` carry invented ids (TMDB 9001 and 9002, IMDb tt9000001 and tt9000002, made up and different from each other) in the listing, search, recommendations and `Blue Hour`'s detail fixtures, and the requests were re-keyed to the `ProviderIds` field. Re-recording against a server with matched titles replaces both.
+The recording library's clips matched nothing, so their `ProviderIds` were empty: `Test Pattern` and `Blue Hour` carry invented ids (TMDB 9001 and 9002, IMDb tt9000001 and tt9000002, made up and different from each other) in the listing, search, recommendations (no longer asked) and `Blue Hour`'s detail fixtures, and the requests were re-keyed to the `ProviderIds` field. Re-recording against a server with matched titles replaces both.
 For external subtitles the film detail (`Items/9`) and the series detail were re-keyed by hand to their `MediaSources` requests, the film's source given subtitle streams in the shape 4.9.3 answered with (a default SRT and a SAMI beside it, with a PGS file and a track inside it that are not offered), and the first episode's own answer (`Items/13?Fields=MediaSources`, `getStream`'s request) written from its recorded listing entry with a SRT and a forced ASS: hand-written in a real server's shape, not recorded.
 For contract 23 the fixtures were re-keyed by hand, not re-recorded: every item request gained `EnableUserData=true` (so each file is renamed to the hash of its new request), the episode listing's two episodes got a resume point (750 s) and a not-played mark, `Test Pattern` in the movies listing got a played mark, and the Resume answer was written to match. The recorded 4.10 bodies already carried `UserData` (a played flag, no date), so the rest is as recorded.
 For segments the item requests that ask for `MediaSources` gained `Chapters` and were re-keyed by hand, and the film's (`Items/9`) and an episode's (`Items/13`) answers gained a `Chapters` array with `IntroStart`, `IntroEnd` and `CreditsStart` marks written from forum posts, not recorded.

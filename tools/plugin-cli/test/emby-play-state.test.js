@@ -74,9 +74,8 @@ test('every item call asks for user data by name', async () => {
   const engine = engineFor(withKey, transport);
   await engine.call('getMediaList', ['lib', { page: 1, filters: {} }]);
   await engine.call('search', ['x']);
-  await engine.call('getRecommendations', []);
 
-  assert.equal(transport.calls.length, 3);
+  assert.equal(transport.calls.length, 2);
   assert.ok(transport.calls.every((call) => call.url.includes('EnableUserData=true')));
 });
 
