@@ -278,6 +278,13 @@ test('an option\'s sound and codec are the contract\'s names within its bounds',
 
   assert.equal(option({ video: { codec: 'hevc' }, audio: { codec: 'truehd', channels: 8, variant: 'atmos' } }), true);
   assert.equal(option({ audio: {} }), true);
+  assert.equal(option({ about: { still: 'https://s.test/1.jpg', title: 'Pilot', overview: 'It begins.', runtime: 22, aired: '2015-09-01' } }), true);
+  assert.equal(option({ about: { runtime: 0 } }), false);
+  assert.equal(option({ about: { aired: '1 Sep 2015' } }), false);
+  assert.equal(option({ preview: { url: 'https://s.test/Videos/1/stream?Static=true', mimeType: 'video/mp4', headers: { 'X-Token': 't' }, version: '1024:1700000000' } }), true);
+  assert.equal(option({ preview: { url: 'smb://nas/1.mkv' } }), false);
+  assert.equal(option({ preview: { mimeType: 'video/mp4' } }), false);
+  assert.equal(option({ preview: { url: 'https://s.test/1', headers: { a: 1 } } }), false);
   assert.equal(option({ video: { codec: 'mpeg2video' } }), false);
   assert.equal(option({ audio: { codec: 'dca' } }), false);
   assert.equal(option({ audio: { channels: 0 } }), false);

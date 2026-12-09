@@ -165,6 +165,28 @@
             "codec": { "enum": ["h264", "hevc", "vp9", "av1"], "$comment": "Contract 32, a deviceProfile's video names." }
           }
         },
+        "about": {
+          "type": "object",
+          "$comment": "Contract 33: what the episode is, for its row on the title page: its picture, title, plot, length in minutes and air date. Read only beside `season` and `episode`. Each field is optional; a host drops one of the wrong type or past its bounds, and a still that is not a web address, keeping the rest.",
+          "properties": {
+            "still": { "type": "string", "minLength": 1 },
+            "title": { "type": "string", "minLength": 1, "maxLength": 500 },
+            "overview": { "type": "string", "minLength": 1, "maxLength": 5000 },
+            "runtime": { "type": "integer", "minimum": 1, "maximum": 1440 },
+            "aired": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+          }
+        },
+        "preview": {
+          "type": "object",
+          "$comment": "Contract 34: a copy of an episode's video the host may read one still frame from in range requests, the file as stored, whose reading opens no playback session and changes no played state. `version` changes when the file does. A host drops one that is not an object or whose url is not an http(s) address, and headers past 16.",
+          "required": ["url"],
+          "properties": {
+            "url": { "type": "string", "minLength": 1, "maxLength": 4096, "pattern": "^https?://" },
+            "mimeType": { "type": "string", "minLength": 1 },
+            "headers": { "type": "object", "maxProperties": 16, "additionalProperties": { "type": "string" } },
+            "version": { "type": "string", "minLength": 1, "maxLength": 200 }
+          }
+        },
         "audio": {
           "type": "object",
           "$comment": "Contract 32: the copy's default sound as stored, for the title page to say (Dolby Atmos, DTS-HD MA 5.1). Each field is optional; a host drops a codec or variant it does not know, a variant that is no kind of the codec, and channels outside the bounds, keeping the rest.",

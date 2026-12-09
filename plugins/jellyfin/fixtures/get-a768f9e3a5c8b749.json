@@ -1,7 +1,7 @@
 {
   "request": {
     "method": "GET",
-    "url": "https://jellyfin.example.com/Users/fixture-user-id/Items?ParentId=s1&IncludeItemTypes=Episode&Recursive=true&Fields=Width%2CHeight&EnableUserData=true&SortBy=ParentIndexNumber%2CIndexNumber&SortOrder=Ascending",
+    "url": "https://jellyfin.example.com/Users/fixture-user-id/Items?ParentId=s1&IncludeItemTypes=Episode&Recursive=true&Fields=Width%2CHeight%2COverview%2CPremiereDate%2CChapters%2CDateModified%2CContainer&EnableUserData=true&SortBy=ParentIndexNumber%2CIndexNumber&SortOrder=Ascending",
     "body": null
   },
   "response": {

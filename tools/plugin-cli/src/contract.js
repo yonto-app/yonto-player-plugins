@@ -108,6 +108,9 @@ export const MANIFEST_FACTS = {
  * it and makes a shelf of it. A title's `credits` (contract 31) is one more on `getMediaDetail`: an
  * older app drops it and shows only what the online lookup found. A playback option's `audio` and its
  * `video.codec` (contract 32) are two more: an older app drops them and says the copy's size and range alone.
+ * A playback option's `about` (contract 33), its episode's still, title and plot, is one more: an older app drops it
+ * and draws the episode's number in place of its still. Its `preview` (contract 34), a copy of the episode's video a
+ * frame may be read from with no playback session, is one more: an older app drops it and draws the number.
  */
 export const RESULT_FIELDS = {
   FILTER_INIT: 'getFilters.init',
@@ -122,6 +125,8 @@ export const RESULT_FIELDS = {
   CREDITS: 'getMediaDetail.credits',
   AUDIO: 'getMediaDetail.audio',
   VIDEO_CODEC: 'getMediaDetail.video.codec',
+  ABOUT: 'getMediaDetail.about',
+  PREVIEW: 'getMediaDetail.preview',
 };
 
 const ajv = new Ajv2020({ allErrors: true, strict: false });

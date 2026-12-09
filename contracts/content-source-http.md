@@ -226,6 +226,24 @@ by the host's own parser and cannot be.
   the picture (Dolby Atmos, DTS-HD MA 5.1, TrueHD 7.1); a series' page says
   none. A codec or variant the app does not know, a variant that is no kind of
   the codec, and channels outside the bounds are dropped, keeping the rest.
+- `about` (optional, contract 33) is what an episode is, for its row on the
+  title page: `still`, a web address of its picture, `title`, `overview`, its
+  plot, `runtime` in whole minutes (1 to 1440) and `aired`, a `YYYY-MM-DD`
+  date. Each is optional, and the app reads them only beside `season` and
+  `episode`. A row with no `still` takes the online lookup's where it matched the
+  series, and else draws the episode's number. A field of
+  the wrong type or past its bounds, and a still that is not a web address, are
+  dropped, keeping the rest.
+- `preview` (optional, contract 34) is a copy of an episode's video the host may
+  read one still frame from, for the row of an episode with no `still`: `url`,
+  an `http` or `https` address of the file as stored (at most 4096 characters),
+  read in range requests, `mimeType`, `headers` (at most 16, strings) it needs,
+  and `version`, at most 200 characters that change when the file does (its
+  size, when it was changed). Reading it must open no playback session on the
+  source's server and change no played state: a media server's static file
+  address, never the stream `getStream` decides. The host reads it only for a row
+  drawn, a few megabytes at most, and keeps the frame; one that is not an object
+  or whose `url` is not a web address is dropped, and so are headers past 16.
 - `id` (optional, contract 23) is the server's own id for the option, 1 to 512
   characters, opaque to the host and sent back as it is in a playback report
   (see *Play state and subtitles*). It is not the option's identity in the host:
@@ -2447,7 +2465,7 @@ earlier version may call `lantern` and would die at its first call, so every hos
 manifest declaring less than 21 (`oldest` in `contract-versions.json`) rather than run it, and
 every plugin declares 21. The versions above say when each piece of surface arrived; a plugin
 declares one of them again only once it needs something that arrived after 21 (version 22's `live`,
-version 23's play state and `subtitles`, version 24's `segments`, version 25's `episode`, version 26's `session` and version 27's `video` are result fields a plugin may send without declaring them, version 28's `noSearch` is the first code since, version 29's `yonto.cache` the first host functions, and version 30's `home`, version 31's `credits` and version 32's `audio` and `video.codec` result fields again).
+version 23's play state and `subtitles`, version 24's `segments`, version 25's `episode`, version 26's `session` and version 27's `video` are result fields a plugin may send without declaring them, version 28's `noSearch` is the first code since, version 29's `yonto.cache` the first host functions, and version 30's `home`, version 31's `credits`, version 32's `audio` and `video.codec`, version 33's `about` and version 34's `preview` result fields again).
 
 **Version 22** added `live` on a stream: a stream with no end, a television channel.
 A host never saves a place in one or marks it finished, draws no timeline or speed, and starts it
@@ -2500,6 +2518,14 @@ An older app drops it and shows only what the online lookup found, so a plugin t
 **Version 32** added a playback option's `audio` and its `video`'s `codec`, as described under `GET /v1/media/{mediaId}`.
 They are result fields, recorded as `getMediaDetail.audio` and `getMediaDetail.video.codec`, so `lint` accepts a declaration of exactly 32 from any plugin and requires none.
 An older app drops both and says the copy's size and range alone, so a plugin that sends them may declare 23 and keep its older users.
+
+**Version 33** added a playback option's `about`, an episode's still, title, plot, runtime and air date, as described under `GET /v1/media/{mediaId}`.
+It is a result field, recorded as `getMediaDetail.about`, so `lint` accepts a declaration of exactly 33 from any plugin and requires none.
+An older app drops it and draws the episode's number in place of its still, so a plugin that sends it may declare 23 and keep its older users.
+
+**Version 34** added a playback option's `preview`, a copy of an episode's video the host may read one frame from with no playback session, as described under `GET /v1/media/{mediaId}`.
+It is a result field, recorded as `getMediaDetail.preview`, so `lint` accepts a declaration of exactly 34 from any plugin and requires none.
+An older app drops it and draws the episode's number in place of its still, so a plugin that sends it may declare 23 and keep its older users.
 
 **Without a version of its own**: `yonto.fetch` hands over at most 16 MB of a body,
 refusing more as `RESPONSE_TOO_LARGE`, and `bodyBase64` is asked of the host when first read. Nothing a plugin writes can need either, so a version would gate

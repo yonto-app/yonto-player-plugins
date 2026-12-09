@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "plex",
   "name": "Plex",
-  "version": "1.14.0",
+  "version": "1.16.0",
   "contractVersion": 23,
   "description": "The Plex servers shared with you, once you log in with a code, or your own server at an address you type.",
   "probeQuery": "bunny",
@@ -63,6 +63,7 @@ const SORT_OPTIONS = Object.keys(SORTS).map((id) => ({ id, name: SORTS[id].name 
 const POSTER_SIZE = { width: 480, height: 720 };
 const BACKDROP_SIZE = { width: 1920, height: 1080 };
 const PERSON_SIZE = { width: 240, height: 360 };
+const STILL_SIZE = { width: 640, height: 360 };
 
 const PRODUCT = 'Yonto Player';
 
@@ -971,8 +972,42 @@ function episodeOptions(target, episodes) {
         season,
         ...episodeNumberOf(episode),
         ...videoOf((episode.Media || [])[0] || {}),
+        ...(Number.isInteger(episode.parentIndex) && Number.isInteger(episode.index) ? aboutOf(target, episode) : {}),
+        ...(imageUrl(target, episode.thumb, STILL_SIZE) ? {} : previewOf(target, episode)),
       };
     });
+}
+
+// The part as stored, which the app may read one frame from for a row with no still (contract 34): the same address direct
+// play reads, which the server answers as a file, with none of the timeline reports that make a play.
+function previewOf(target, episode) {
+  const media = (episode.Media || [])[0] || {};
+  const part = (media.Part || [])[0] || {};
+  const version = [part.size, episode.updatedAt].filter((value) => Number.isFinite(value)).join(':');
+  const headers = tokenHeaders(target);
+  return {
+    preview: {
+      url: `${target.base}${firstPartKey(media)}`,
+      mimeType: CONTAINER_TYPES[media.container] || DEFAULT_FILE_TYPE,
+      ...(headers['X-Plex-Token'] ? { headers } : {}),
+      ...(version ? { version } : {}),
+    },
+  };
+}
+
+// What the episode is, for its row: its own frame, name, plot, length and air date, where the server has them.
+function aboutOf(target, episode) {
+  const still = imageUrl(target, episode.thumb, STILL_SIZE);
+  const minutes = Math.round((episode.duration || 0) / 60_000);
+  const aired = typeof episode.originallyAvailableAt === 'string' ? episode.originallyAvailableAt : '';
+  const about = {
+    ...(still ? { still } : {}),
+    ...(isName(episode.title) ? { title: episode.title.trim() } : {}),
+    ...(isName(episode.summary) ? { overview: episode.summary.trim() } : {}),
+    ...(minutes > 0 ? { runtime: minutes } : {}),
+    ...(/^\d{4}-\d{2}-\d{2}$/.test(aired) ? { aired } : {}),
+  };
+  return Object.keys(about).length > 0 ? { about } : {};
 }
 
 // Only the server's own numbers, never the label's defaults: the host asks a skip-times

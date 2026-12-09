@@ -44,6 +44,8 @@
     "getCategories.home": 30,
     "getMediaDetail.credits": 31,
     "getMediaDetail.audio": 32,
-    "getMediaDetail.video.codec": 32
+    "getMediaDetail.video.codec": 32,
+    "getMediaDetail.about": 33,
+    "getMediaDetail.preview": 34
   }
 }

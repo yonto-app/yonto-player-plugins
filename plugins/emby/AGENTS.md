@@ -112,9 +112,15 @@ The plugin still declares 23, since `episode` is a result field an older app dro
 ## What a copy is (contract 27)
 
 A film's option carries `video` from its default source's video stream: `Width`, `Height` and `VideoRange` in Emby's names (`SDR`, `HDR 10`, `HDR 10+`, `HLG`, `DolbyVision`, the last for every profile).
-An episode carries its size alone: the listing asks `Fields=Width,Height`, which Emby 4.10 answers on each item, and never `MediaSources`; its range is only in its own media source.
+An episode carries its size, not its range: the listing asks `Fields=Width,Height,Overview,PremiereDate`, which Emby 4.10 answers on each item, and never `MediaSources`; its range is only in its own media source.
 Declared at 23 still. The recorded episode listing was re-keyed by hand to the `Fields` request, and its two episodes given sizes (1920x1080 and 3840x2160) the recording never asked for.
 A film's option also carries `video.codec` from that stream's `Codec` (`h264`, `hevc`, `vp9` or `av1`), and `audio` from its default source's sound: the stream at the source's `DefaultAudioStreamIndex`, else the one `IsDefault`, else the first, its `Codec` and `Channels`, and its FFmpeg `Profile` saying `atmos` (`… + Dolby Atmos`), `dtsX` (`DTS:X`) or `dtsHdMa` (`DTS-HD MA`) where that is a kind of its codec. An episode says neither: its listing carries no streams. Contract 32, declared at 23 still; checked against the recorded clip (H.264, mono AAC) and hand-written answers, since no real server here had a surround or Atmos file.
+
+An episode's option carries `about` for its row: its `Primary` image (640 wide), its `Name`, `Overview`, `RunTimeTicks` in minutes and `PremiereDate`'s day, which the listing asks for with `Fields=Overview,PremiereDate`; only an episode with both its numbers. Contract 33, declared at 23 still.
+
+An episode with no `Primary` image takes the first chapter image the server already extracted from 3 minutes to 35% of its runtime as its still (`Items/{id}/Images/Chapter/{index}`), which needs the library's chapter image extraction to have run; the listing asks for `Chapters` for it.
+Where it has neither, its option carries `preview`: `Videos/{id}/stream?Static=true` with the login in its `Authorization` header and `DateModified` as its version, which the app reads one frame from for the row (`docs/design/2026-12-09-episode-frames.md`).
+Emby documents `Static=true` as the file streamed as stored, and a live check on Emby 4.10.3 in Docker (2026-12-09) found that reading it in ranges, and whole, opens no session in *Now playing*, changes no `UserData` (`Played`, `PlayCount`, `PlaybackPositionTicks`) and adds nothing to the activity log; the signed-in device's session only moves its `LastActivityDate`, as any call does. The same check reported a real playback for another episode, which showed at once, so the empty answers were not a blind query.
 
 ## Cast and crew (contract 31)
 

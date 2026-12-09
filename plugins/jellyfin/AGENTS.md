@@ -176,10 +176,16 @@ The plugin still declares 23, since `episode` is a result field an older app dro
 ## What a copy is (contract 27)
 
 A film's option carries `video` from its video stream in the detail's `MediaStreams`: `Width`, `Height` and `VideoRangeType` (`SDR`, `HDR10`, `HDR10Plus`, `HLG`, and every `DOVI…` as `dolbyVision`, the strongest thing the file is).
-An episode carries its size alone: the listing asks `Fields=Width,Height`, which Jellyfin 10.10.7 answers on each item, and never `MediaStreams`, which would weigh every open of the show; its range is only in its own streams.
+An episode carries its size, not its range: the listing asks `Fields=Width,Height,Overview,PremiereDate`, which Jellyfin 10.10.7 answers on each item, and never `MediaStreams`, which would weigh every open of the show; its range is only in its own streams.
 Declared at 23 still, since `video` is a result field an older app drops.
 The fixtures' film is a 3840x1606 `DOVIWithHDR10` stream and the episodes 1080p and 4K, written into `write-jellyfin-fixtures.js`.
 A film's option also carries `video.codec` from its video stream's `Codec` (`h264`, `hevc`, `vp9` or `av1`), and `audio` from its sound: the stream `IsDefault`, else the first, its `Codec` and `Channels`, and what it is beyond its codec from `AudioSpatialFormat` (`DolbyAtmos`, `DTSX`, Jellyfin 10.10) or its FFmpeg `Profile` (`… + Dolby Atmos`, `DTS:X`, `DTS-HD MA`) where that is a kind of its codec. An episode says neither. Contract 32, declared at 23 still; checked against hand-written answers only.
+
+An episode's option carries `about` for its row: its `Primary` image (640 wide), its `Name`, `Overview`, `RunTimeTicks` in minutes and `PremiereDate`'s day, which the listing asks for with `Fields=Overview,PremiereDate`; only an episode with both its numbers. Contract 33, declared at 23 still.
+
+An episode with no `Primary` image takes the first chapter image the server already extracted from 3 minutes to 35% of its runtime as its still (`Items/{id}/Images/Chapter/{index}`), which needs the library's chapter image extraction to have run; the listing asks for `Chapters` for it.
+Where it has neither, its option carries `preview`: `Videos/{id}/stream?static=true` with the login in its `Authorization` header and `DateModified` as its version, which the app reads one frame from for the row (`docs/design/2026-12-09-episode-frames.md`).
+That read is checked session-free and history-free in Jellyfin's own source (2026-12-09, master): `VideosController.GetVideoStream` returns `FileStreamResponseHelpers.GetStaticFileResult` for a static request before any transcoding job, `StreamingHelpers.GetStreamingState` starts no job and touches no user data, and `SessionManager` sets `NowPlayingItem` only from the `/Sessions/Playing` reports this plugin sends when the player plays. An authenticated request still marks the device active in the dashboard's device list, as any call of the plugin does, never as playing. Not checked against a live server.
 
 ## Cast and crew (contract 31)
 

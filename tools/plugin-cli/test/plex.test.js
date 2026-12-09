@@ -324,6 +324,47 @@ test('an episode the server has not numbered keeps its label and season but send
     [['S2E00 · Show', 2, undefined], ['S1E05 · Show', 1, undefined]]);
 });
 
+test('an episode says its own frame, name, plot, length and air date, and one with none of them says nothing', async () => {
+  const part = { Media: [{ Part: [{ key: '/library/parts/3/1/file.mp4' }] }] };
+  const { engine } = answering(200, {
+    MediaContainer: {
+      Metadata: [
+        { ratingKey: 3, type: 'show', title: 'Pilot', parentIndex: 1, index: 1, thumb: '/library/metadata/3/thumb/1',
+          summary: 'It begins.', duration: 1_320_000, originallyAvailableAt: '2015-09-01', ...part },
+        { ratingKey: 4, type: 'show', title: '', parentIndex: 1, index: 2, ...part },
+      ],
+    },
+  });
+
+  const detail = await engine.call('getMediaDetail', ['3']);
+
+  const [first, second] = detail.playbackOptions.map((o) => o.about);
+  assert.deepEqual({ ...first, still: undefined }, { title: 'Pilot', overview: 'It begins.', runtime: 22, aired: '2015-09-01', still: undefined });
+  assert.ok(first.still.includes('/photo/:/transcode?url=%2Flibrary%2Fmetadata%2F3%2Fthumb%2F1&width=640&height=360'), first.still);
+  assert.equal(second, undefined);
+});
+
+test('an episode with no frame of the server\'s names its part as stored for one, and one with a frame names none', async () => {
+  const { engine } = answering(200, {
+    MediaContainer: {
+      Metadata: [
+        { ratingKey: 3, type: 'show', title: 'Pilot', parentIndex: 1, index: 1, thumb: '/library/metadata/3/thumb/1',
+          Media: [{ Part: [{ key: '/library/parts/3/1/file.mp4' }] }] },
+        { ratingKey: 4, type: 'show', title: 'Two', parentIndex: 1, index: 2, updatedAt: 1700000000,
+          Media: [{ container: 'mkv', Part: [{ key: '/library/parts/4/1/file.mkv', size: 1024 }] }] },
+      ],
+    },
+  });
+
+  const [first, second] = (await engine.call('getMediaDetail', ['3'])).playbackOptions;
+
+  assert.equal(first.preview, undefined);
+  assert.ok(second.preview.url.endsWith('/library/parts/4/1/file.mkv'), second.preview.url);
+  assert.equal(second.preview.mimeType, 'video/x-matroska');
+  assert.equal(second.preview.version, '1024:1700000000');
+  assert.ok(!second.preview.url.includes('X-Plex-Token'));
+});
+
 test('an episode whose part points off the server is left out, and a title with nothing else is unplayable', async () => {
   const episodes = (key) => answering(200, {
     MediaContainer: {

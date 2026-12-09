@@ -130,7 +130,7 @@ test('an episode is a track whose stream offers its own subtitle files, and one 
 
   assert.deepEqual(options.map((o) => o.track), ['ep1', 'ep2']);
   // The listing asks for each episode's size and never its streams, which would weigh every open of the show.
-  assert.ok(requests[1].url.includes('Fields=Width%2CHeight&'), requests[1].url);
+  assert.ok(requests[1].url.includes('Fields=Width%2CHeight%2COverview%2CPremiereDate%2CChapters%2CDateModified%2CContainer&'), requests[1].url);
   assert.ok(!requests[1].url.includes('MediaStreams'), requests[1].url);
   assert.ok(requests[2].url.includes('/Items/ep1?Fields=MediaStreams'), requests[2].url);
   assert.ok(first.url.includes('/Videos/ep1/stream'), first.url);
@@ -160,6 +160,21 @@ test('a series becomes one option per episode, labelled, seasoned and numbered',
     ['S1E01 · Earthfall', 'S1E02 · Caches']);
   assert.deepEqual(detail.playbackOptions.map((o) => o.season), [1, 1]);
   assert.deepEqual(detail.playbackOptions.map((o) => o.episode), [1, 2]);
+});
+
+test('an episode says its name for its row, and no still where the server has none', async () => {
+  const detail = await engine().engine.call('getMediaDetail', [SERIES_ID]);
+
+  assert.deepEqual(detail.playbackOptions.map((o) => o.about), [{ title: 'Earthfall' }, { title: 'Caches' }]);
+});
+
+test('an episode with no still names its file as stored for a frame, the static stream with the login in a header', async () => {
+  const detail = await engine().engine.call('getMediaDetail', [SERIES_ID]);
+
+  const preview = detail.playbackOptions[0].preview;
+  assert.ok(/\/Videos\/[^/]+\/stream\?static=true$/.test(preview.url), preview.url);
+  assert.ok(preview.headers.Authorization.startsWith('MediaBrowser Token='), 'the login goes in a header, as a stream\'s does');
+  assert.ok(!/api_key|ApiKey/i.test(preview.url));
 });
 
 test('an episode with no artwork of its own borrows the series backdrop', async () => {

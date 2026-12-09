@@ -138,7 +138,7 @@ test('an episode offers its own subtitle files when played, under its own media 
   const stream = await engine.call('getStream', ['13']);
 
   // The listing asks for each episode's size and never its media sources, which would weigh every open of the show.
-  assert.ok(requests[1].url.includes('Fields=Width%2CHeight&'), requests[1].url);
+  assert.ok(requests[1].url.includes('Fields=Width%2CHeight%2COverview%2CPremiereDate%2CChapters%2CDateModified%2CContainer&'), requests[1].url);
   assert.ok(!requests[1].url.includes('MediaSources'), requests[1].url);
   assert.ok(requests[2].url.endsWith('/Items/13?Fields=MediaSources%2CChapters'), requests[2].url);
   assert.deepEqual(stream.subtitles.map(({ url, mimeType, forced }) => ({ url, mimeType, forced })), [
@@ -232,6 +232,50 @@ test('an episode the server has not numbered keeps its label and season but send
 
   assert.deepEqual(detail.playbackOptions.map((o) => [o.label, o.season, o.episode]),
     [['S2E00 · Unaired', 2, undefined], ['S1E04 · Special', 1, undefined]]);
+});
+
+test('an episode says its own still, name, plot, length and air date, and one with none of them says nothing', async () => {
+  const transport = scripted({
+    'GET ParentId=11': { status: 200, headers: {}, bodyBase64: body({ Items: [
+      { Id: '12', Name: 'Pilot', Type: 'Episode', ParentIndexNumber: 1, IndexNumber: 1, ImageTags: { Primary: 'abc' },
+        Overview: 'It begins.', RunTimeTicks: 13_200_000_000, PremiereDate: '2015-09-01T00:00:00.0000000Z' },
+      { Id: '13', Name: ' ', Type: 'Episode', ParentIndexNumber: 1, IndexNumber: 2, ImageTags: {} },
+      { Id: '14', Name: 'Special', Type: 'Episode', IndexNumber: 4, ImageTags: { Primary: 'def' } },
+    ] }) },
+    'GET Items/11': { status: 200, headers: {}, bodyBase64: body({ Id: '11', Name: 'Show', Type: 'Series' }) },
+  });
+
+  const detail = await hostFor(withKey, transport).engine.call('getMediaDetail', ['11']);
+
+  const [first, second, unnumbered] = detail.playbackOptions.map((o) => o.about);
+  assert.deepEqual({ ...first, still: undefined }, { title: 'Pilot', overview: 'It begins.', runtime: 22, aired: '2015-09-01', still: undefined });
+  assert.ok(first.still.includes('/Items/12/Images/Primary?tag=abc&maxWidth=640'), first.still);
+  assert.equal(second, undefined);
+  assert.equal(unnumbered, undefined, 'an episode without its numbers is not described');
+});
+
+test('an episode with no picture names its file as stored for a frame, and one with a chapter image past the opening takes that', async () => {
+  const transport = scripted({
+    'GET ParentId=11': { status: 200, headers: {}, bodyBase64: body({ Items: [
+      { Id: '12', Name: 'Pilot', Type: 'Episode', ParentIndexNumber: 1, IndexNumber: 1, ImageTags: { Primary: 'abc' } },
+      { Id: '13', Name: 'Two', Type: 'Episode', ParentIndexNumber: 1, IndexNumber: 2, ImageTags: {}, Container: 'mkv',
+        DateModified: '2026-01-02T03:04:05.0000000Z', RunTimeTicks: 27_000_000_000 },
+      { Id: '14', Name: 'Three', Type: 'Episode', ParentIndexNumber: 1, IndexNumber: 3, ImageTags: {}, RunTimeTicks: 27_000_000_000,
+        Chapters: [{ StartPositionTicks: 0, ImageTag: 'c0' }, { StartPositionTicks: 6_000_000_000, ImageTag: 'c1' }, { StartPositionTicks: 20_000_000_000, ImageTag: 'c2' }] },
+    ] }) },
+    'GET Items/11': { status: 200, headers: {}, bodyBase64: body({ Id: '11', Name: 'Show', Type: 'Series' }) },
+  });
+
+  const [pilot, two, three] = (await hostFor(withKey, transport).engine.call('getMediaDetail', ['11'])).playbackOptions;
+
+  assert.equal(pilot.preview, undefined, 'an episode with its own picture names no file');
+  assert.ok(two.preview.url.endsWith('/emby/Videos/13/stream?Static=true'), two.preview.url);
+  assert.equal(two.preview.mimeType, 'video/x-matroska');
+  assert.equal(two.preview.version, '2026-01-02T03:04:05.0000000Z');
+  assert.ok(Object.keys(two.preview.headers).length > 0, 'it carries the server login, as a stream does');
+  assert.ok(!two.preview.url.includes('api_key'), 'and never in its address');
+  assert.ok(three.about.still.includes('/Items/14/Images/Chapter/1?tag=c1'), 'the first chapter image from 3 minutes to 35% in');
+  assert.equal(three.preview, undefined);
 });
 
 test('a username and password are exchanged for a token that later calls carry', async () => {
@@ -958,7 +1002,7 @@ const ROAD_SONGS = { Id: '42', Name: 'Road Songs', Type: 'Playlist', DateCreated
 const recordedItems = (file) => JSON.parse(Buffer.from(JSON.parse(readFileSync(join(dir, 'fixtures', file), 'utf8')).response.bodyBase64, 'base64')).Items;
 const [BLUE_HOUR, TEST_PATTERN] = recordedItems('get-55be75dfe26eb6da.json');
 const [PIONEER] = recordedItems('get-49e3e651dbc0157d.json');
-const [EPISODE_1, EPISODE_2] = recordedItems('get-3159b9e7f361f350.json');
+const [EPISODE_1, EPISODE_2] = recordedItems('get-26ef8d61a3b6bc01.json');
 
 /** [lists] are the server's, [held] what each list holds by id, [videos] how many of a playlist's are video. */
 function curated({ lists = [NIGHT_FILMS, WEEKEND, ROAD_SONGS], held = {}, videos = { 41: 4, 42: 0 }, series = [PIONEER], failLists = false, ignoresPaging = false, countFails = () => false, counted = true } = {}) {

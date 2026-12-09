@@ -128,6 +128,13 @@ An episode carries its size alone, from `allLeaves`' `Media`, which lists no str
 Plex names no HDR10+, so a file with it reads HDR10. Declared at 23 still.
 A version also carries `video.codec` from its `Media`'s `videoCodec`, and `audio` from its part's sound: the stream `selected`, else `default`, else the first, else what the `Media` sums up (`audioCodec`, `audioChannels`, `audioProfile`). Plex calls DTS `dca`, and DTS-HD MA its `ma` profile or `dca-ma`; it has no field for Atmos or DTS:X, so those are read from the track's own titles, and only where they are a kind of its codec. An episode's option carries the codec too, which `allLeaves`' `Media` has, and no sound; a series' page says neither. Contract 32, declared at 23 still; checked against the recorded clip (H.264, mono AAC) and hand-written answers, so the Atmos titles in particular are unconfirmed on a real server.
 
+An episode's option carries `about` for its row: its `thumb` at 640×360 through the server's transcoder, `title`, `summary`, `duration` in minutes and `originallyAvailableAt`; only an episode with both its numbers. Contract 33, declared at 23 still.
+
+An episode with no `thumb` carries `preview`: its first part's own path, the address direct play reads, with the typed token in `X-Plex-Token` and the part's `size` and the episode's `updatedAt` as its version, which the app reads one frame from for the row (`docs/design/2026-12-09-episode-frames.md`).
+A Plex episode nearly always has a `thumb`, which the server makes from the video itself, so this is the rare one.
+Chapter thumbnails are not used: `allLeaves` lists no chapters.
+A live check on Plex Media Server 1.43.6 in Docker (2026-12-09) found that reading the part in ranges, and whole, opens no session in `/status/sessions`, sets no `viewCount`, `viewOffset` or `lastViewedAt`, and records no history; a `/:/timeline` and `/:/scrobble` for another episode showed at once, so the empty answers were not a blind query. The server was unclaimed, so the reads carried no `X-Plex-Token`; a claimed server with a user's token was not tried.
+
 ## Cast and crew (contract 31)
 
 From the detail's `Role`, `Director` and `Writer` tags and its `studio`, which a detail sends unasked: a tag's `tag` is the name, a role's `role` the character, and a tag's `thumb`, usually an address on Plex's own image host, goes through the server's photo transcoder like a poster, so the app signs it the same way. Checked against hand-written answers only, with no real server.

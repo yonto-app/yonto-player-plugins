@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "emby",
   "name": "Emby",
-  "version": "1.13.0",
+  "version": "1.15.0",
   "contractVersion": 23,
   "description": "An Emby media server, reached with an ordinary login or with a server-generated API key. Not affiliated with Emby.",
   "probeQuery": "pattern",
@@ -78,12 +78,13 @@ const LIST_ITEM_FIELDS = 'ProductionYear,OfficialRating,ProviderIds';
 const DETAIL_ITEM_FIELDS = 'Genres,Overview,ProductionYear,OfficialRating,ProviderIds,People,Studios,MediaSources,Chapters';
 // The media source carries the subtitle files and the id their address needs.
 const STREAM_FIELDS = 'MediaSources,Chapters';
-// An episode's size, which a listing gives cheaply; its range is only in its own media source.
-const EPISODE_FIELDS = 'Width,Height';
+// An episode's size, plot and air date, which a listing gives cheaply; its range is only in its own media source.
+const EPISODE_FIELDS = 'Width,Height,Overview,PremiereDate,Chapters,DateModified,Container';
 
 const POSTER_MAX_WIDTH = 480;
 const BACKDROP_MAX_WIDTH = 1920;
 const IMAGE_QUALITY = 90;
+const STILL_MAX_WIDTH = 640;
 
 // A hint for a progressive stream, not a claim about the container: the player sniffs the bytes.
 const MIME_MP4 = 'video/mp4';
@@ -741,7 +742,7 @@ function playSessionOf(session) {
 }
 
 // An episode is a `track` that `getStream` redeems with its own media source, as Jellyfin's is.
-function episodeOptions(episodes) {
+function episodeOptions(episodes, token) {
   return episodes.map((episode) => {
     const season = episode.ParentIndexNumber ?? 1;
     const number = episode.IndexNumber ?? 0;
@@ -753,8 +754,59 @@ function episodeOptions(episodes) {
       ...episodeNumberOf(episode),
       ...playStateOf(episode),
       ...videoOf(episode),
+      ...(Number.isInteger(episode.ParentIndexNumber) && Number.isInteger(episode.IndexNumber) ? aboutOf(episode) : {}),
+      ...(stillOf(episode) ? {} : previewOf(episode, token)),
     };
   });
+}
+
+// The episode's own picture, else a chapter image the server already extracted past the opening and recap and short of
+// the episode's last two thirds, so nothing is given away.
+function stillOf(episode) {
+  const primary = imageUrl(episode.Id, episode.ImageTags && episode.ImageTags.Primary, 'Primary', STILL_MAX_WIDTH);
+  if (primary) return primary;
+  const length = episode.RunTimeTicks || 0;
+  const chapters = Array.isArray(episode.Chapters) ? episode.Chapters : [];
+  const index = chapters.findIndex((chapter) => chapter && chapter.ImageTag
+    && chapter.StartPositionTicks >= CHAPTER_EARLIEST_TICKS && chapter.StartPositionTicks <= length * CHAPTER_LATEST_SHARE);
+  if (index < 0) return undefined;
+  return url(['Items', episode.Id, 'Images', 'Chapter', String(index)], {
+    tag: chapters[index].ImageTag,
+    maxWidth: String(STILL_MAX_WIDTH),
+    quality: String(IMAGE_QUALITY),
+  });
+}
+
+const CHAPTER_EARLIEST_TICKS = 180 * TICKS_PER_SECOND;
+const CHAPTER_LATEST_SHARE = 0.35;
+
+// The file as stored, which the app may read one frame from for a row with no still: the static stream is a plain read
+// of the file in ranges, with no playback session, no conversion and no played state (contract 34).
+function previewOf(episode, token) {
+  const version = [episode.Size, episode.DateModified].filter((part) => part !== undefined && part !== null && part !== '').join(':');
+  return {
+    preview: {
+      url: url(['Videos', episode.Id, 'stream'], { Static: 'true' }),
+      mimeType: MIME_BY_CONTAINER[String(episode.Container || '').toLowerCase()] || MIME_MP4,
+      headers: authHeaders(token),
+      ...(version && version.length <= 200 ? { version } : {}),
+    },
+  };
+}
+
+// What the episode is, for its row: its own picture, name, plot, length and air date, where the server has them.
+function aboutOf(episode) {
+  const still = stillOf(episode);
+  const minutes = Math.round((episode.RunTimeTicks || 0) / (TICKS_PER_SECOND * 60));
+  const aired = typeof episode.PremiereDate === 'string' ? episode.PremiereDate.slice(0, 10) : '';
+  const about = {
+    ...(still ? { still } : {}),
+    ...(isName(episode.Name) ? { title: episode.Name.trim() } : {}),
+    ...(isName(episode.Overview) ? { overview: episode.Overview.trim() } : {}),
+    ...(minutes > 0 ? { runtime: minutes } : {}),
+    ...(/^\d{4}-\d{2}-\d{2}$/.test(aired) ? { aired } : {}),
+  };
+  return Object.keys(about).length > 0 ? { about } : {};
 }
 
 // Only the server's own numbers, never the label's defaults: the host asks a skip-times
@@ -1118,7 +1170,7 @@ export default {
       // play on one device, and this answer is cached and kept.
       return toDetail(item, [{ label: 'Play', id: item.Id, track: item.Id, ...videoOf(item), ...audioOf(item) }]);
     }
-    return toDetail(item, episodeOptions(await episodesOf(item.Id)));
+    return toDetail(item, episodeOptions(await episodesOf(item.Id), (await session()).token));
   },
 
   // A `track` is its item id. The stream carries the token this call was answered with. With what

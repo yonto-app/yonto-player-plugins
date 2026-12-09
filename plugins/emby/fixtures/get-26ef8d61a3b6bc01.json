@@ -1,7 +1,7 @@
 {
   "request": {
     "method": "GET",
-    "url": "https://emby.example.com/emby/Users/fixture-user-id/Items?ParentId=11&IncludeItemTypes=Episode&Recursive=true&Fields=Width%2CHeight&EnableUserData=true&SortBy=ParentIndexNumber%2CIndexNumber&SortOrder=Ascending",
+    "url": "https://emby.example.com/emby/Users/fixture-user-id/Items?ParentId=11&IncludeItemTypes=Episode&Recursive=true&Fields=Width%2CHeight%2COverview%2CPremiereDate%2CChapters%2CDateModified%2CContainer&EnableUserData=true&SortBy=ParentIndexNumber%2CIndexNumber&SortOrder=Ascending",
     "body": null
   },
   "response": {
