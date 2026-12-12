@@ -111,9 +111,12 @@ export const MANIFEST_FACTS = {
  * A playback option's `about` (contract 33), its episode's still, title and plot, is one more: an older app drops it
  * and draws the episode's number in place of its still. Its `preview` (contract 34), a copy of the episode's video a
  * frame may be read from with no playback session, is one more: an older app drops it and draws the number.
+ * A filter group's or option's `meaning` (contract 35) names one the app words in the viewer's language: an older app
+ * drops it and shows the group's own `name`.
  */
 export const RESULT_FIELDS = {
   FILTER_INIT: 'getFilters.init',
+  FILTER_MEANING: 'getFilters.meaning',
   STREAM_LIVE: 'getMediaDetail.stream.live',
   PLAYED: 'getMediaDetail.played',
   STREAM_SUBTITLES: 'getMediaDetail.stream.subtitles',

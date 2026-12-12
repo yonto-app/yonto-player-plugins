@@ -85,6 +85,16 @@ to offer them: each filter is a named group of mutually exclusive options.
   A source still gets only ids it offered, so it does **not** fall back to
   `init` when handed one it does not recognise, as XPTV's scripts are told
   to: that would be defending against a host bug and hiding it.
+- `meaning` (optional, contract 35) on a group or an option says what it is,
+  where it is one the app words itself in the viewer's language: a group's
+  `type`, `genre`, `year`, `sort`, `collection` or `playlist`, and an option's
+  `movies` or `series` (a type) or `recentlyAdded`, `title`, `year` or `rating`
+  (a sort). The app shows its own word for one it knows and `name` for the rest,
+  so `name` is always sent, in the source's own language: it is what an older
+  app shows, and what a newer app shows for a meaning it does not know. The CLI
+  refuses a meaning outside these lists, and the app ignores one, a group's
+  meaning on an option or an option's on a group included. Ids are
+  untouched, and a genre or a year the source lists stays as it names it.
 
 ### `GET /v1/categories/{categoryId}/media?page=1`
 
@@ -2465,7 +2475,7 @@ earlier version may call `lantern` and would die at its first call, so every hos
 manifest declaring less than 21 (`oldest` in `contract-versions.json`) rather than run it, and
 every plugin declares 21. The versions above say when each piece of surface arrived; a plugin
 declares one of them again only once it needs something that arrived after 21 (version 22's `live`,
-version 23's play state and `subtitles`, version 24's `segments`, version 25's `episode`, version 26's `session` and version 27's `video` are result fields a plugin may send without declaring them, version 28's `noSearch` is the first code since, version 29's `yonto.cache` the first host functions, and version 30's `home`, version 31's `credits`, version 32's `audio` and `video.codec`, version 33's `about` and version 34's `preview` result fields again).
+version 23's play state and `subtitles`, version 24's `segments`, version 25's `episode`, version 26's `session` and version 27's `video` are result fields a plugin may send without declaring them, version 28's `noSearch` is the first code since, version 29's `yonto.cache` the first host functions, and version 30's `home`, version 31's `credits`, version 32's `audio` and `video.codec`, version 33's `about`, version 34's `preview` and version 35's `meaning` result fields again).
 
 **Version 22** added `live` on a stream: a stream with no end, a television channel.
 A host never saves a place in one or marks it finished, draws no timeline or speed, and starts it
@@ -2526,6 +2536,10 @@ An older app drops it and draws the episode's number in place of its still, so a
 **Version 34** added a playback option's `preview`, a copy of an episode's video the host may read one frame from with no playback session, as described under `GET /v1/media/{mediaId}`.
 It is a result field, recorded as `getMediaDetail.preview`, so `lint` accepts a declaration of exactly 34 from any plugin and requires none.
 An older app drops it and draws the episode's number in place of its still, so a plugin that sends it may declare 23 and keep its older users.
+
+**Version 35** added `meaning` on a filter group and its options, which the app words in the viewer's language, as described under `GET /v1/categories/{categoryId}/filters`.
+It is a result field, recorded as `getFilters.meaning`, so `lint` accepts a declaration of exactly 35 from a plugin that exports `getFilters` and requires none.
+An older app drops it and shows the group's and the option's `name`, so a plugin that sends it may declare 23 and keep its older users.
 
 **Without a version of its own**: `yonto.fetch` hands over at most 16 MB of a body,
 refusing more as `RESPONSE_TOO_LARGE`, and `bodyBase64` is asked of the host when first read. Nothing a plugin writes can need either, so a version would gate

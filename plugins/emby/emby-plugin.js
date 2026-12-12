@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "emby",
   "name": "Emby",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "contractVersion": 23,
   "description": "An Emby media server, reached with an ordinary login or with a server-generated API key. Not affiliated with Emby.",
   "probeQuery": "pattern",
@@ -59,19 +59,19 @@ const GENRE_FILTER = 'genre';
 const YEAR_FILTER = 'year';
 const SORT_FILTER = 'sort';
 const TYPE_OPTIONS = [
-  { id: 'Movie', name: 'Movies' },
-  { id: 'Series', name: 'Series' },
+  { id: 'Movie', name: 'Movies', meaning: 'movies' },
+  { id: 'Series', name: 'Series', meaning: 'series' },
 ];
 
 // A listing with no sort is a Home shelf, so it is the latest first: a series by its newest episode.
 const ADDED_SORT = 'added';
 const SORTS = {
-  [ADDED_SORT]: { name: 'Recently added', by: 'DateLastContentAdded,DateCreated', order: 'Descending' },
-  title: { name: 'Title', by: 'SortName', order: 'Ascending' },
-  year: { name: 'Year', by: 'ProductionYear,SortName', order: 'Descending,Ascending' },
-  rating: { name: 'Rating', by: 'CommunityRating,SortName', order: 'Descending,Ascending' },
+  [ADDED_SORT]: { name: 'Recently added', meaning: 'recentlyAdded', by: 'DateLastContentAdded,DateCreated', order: 'Descending' },
+  title: { name: 'Title', meaning: 'title', by: 'SortName', order: 'Ascending' },
+  year: { name: 'Year', meaning: 'year', by: 'ProductionYear,SortName', order: 'Descending,Ascending' },
+  rating: { name: 'Rating', meaning: 'rating', by: 'CommunityRating,SortName', order: 'Descending,Ascending' },
 };
-const SORT_OPTIONS = Object.keys(SORTS).map((id) => ({ id, name: SORTS[id].name }));
+const SORT_OPTIONS = Object.keys(SORTS).map((id) => ({ id, name: SORTS[id].name, meaning: SORTS[id].meaning }));
 
 // A listing leaves these out unless they are named, CommunityRating included (unlike Jellyfin).
 const LIST_ITEM_FIELDS = 'ProductionYear,OfficialRating,ProviderIds';
@@ -950,8 +950,8 @@ function episodeResume(episode) {
 // Box sets and playlists, as jellyfin-plugin.js has them: a category each after the libraries, in Browse
 // and not on Home, whose one filter names the list, in the server's order.
 const CURATED = new Map([
-  ['collections', { name: 'Collections', type: 'BoxSet', filter: { id: 'collection', name: 'Collection' } }],
-  ['playlists', { name: 'Playlists', type: 'Playlist', filter: { id: 'playlist', name: 'Playlist' } }],
+  ['collections', { name: 'Collections', type: 'BoxSet', filter: { id: 'collection', name: 'Collection', meaning: 'collection' } }],
+  ['playlists', { name: 'Playlists', type: 'Playlist', filter: { id: 'playlist', name: 'Playlist', meaning: 'playlist' } }],
 ]);
 // Not `ChildCount`, which the server counts for each list: 10 s over 87 box sets.
 const CURATED_FIELDS = 'DateCreated';
@@ -1122,18 +1122,20 @@ export default {
       get(['Years'], categoryId, scope),
     ]);
     return [
-      { id: TYPE_FILTER, name: 'Type', options: TYPE_OPTIONS },
+      { id: TYPE_FILTER, name: 'Type', meaning: 'type', options: TYPE_OPTIONS },
       {
         id: GENRE_FILTER,
         name: 'Genre',
+        meaning: 'genre',
         options: names(genres).sort().map((genre) => ({ id: genre, name: genre })),
       },
       {
         id: YEAR_FILTER,
         name: 'Year',
+        meaning: 'year',
         options: names(years).sort((a, b) => Number(b) - Number(a)).map((year) => ({ id: year, name: year })),
       },
-      { id: SORT_FILTER, name: 'Sort', options: SORT_OPTIONS, init: ADDED_SORT },
+      { id: SORT_FILTER, name: 'Sort', meaning: 'sort', options: SORT_OPTIONS, init: ADDED_SORT },
     ];
   },
 

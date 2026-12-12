@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "plex",
   "name": "Plex",
-  "version": "1.16.0",
+  "version": "1.17.0",
   "contractVersion": 23,
   "description": "The Plex servers shared with you, once you log in with a code, or your own server at an address you type.",
   "probeQuery": "bunny",
@@ -51,12 +51,12 @@ const SORT_FILTER = 'sort';
 // newest episode, and in a film section Plex reads it as the film's own `addedAt`.
 const ADDED_SORT = 'added';
 const SORTS = {
-  [ADDED_SORT]: { name: 'Recently added', by: 'episode.addedAt:desc' },
-  title: { name: 'Title', by: 'titleSort' },
-  year: { name: 'Year', by: 'year:desc' },
-  rating: { name: 'Rating', by: 'audienceRating:desc' },
+  [ADDED_SORT]: { name: 'Recently added', meaning: 'recentlyAdded', by: 'episode.addedAt:desc' },
+  title: { name: 'Title', meaning: 'title', by: 'titleSort' },
+  year: { name: 'Year', meaning: 'year', by: 'year:desc' },
+  rating: { name: 'Rating', meaning: 'rating', by: 'audienceRating:desc' },
 };
-const SORT_OPTIONS = Object.keys(SORTS).map((id) => ({ id, name: SORTS[id].name }));
+const SORT_OPTIONS = Object.keys(SORTS).map((id) => ({ id, name: SORTS[id].name, meaning: SORTS[id].meaning }));
 
 // Plex serves the stored artwork unless asked to resize it; these are the sizes a poster card
 // and a full-bleed backdrop are drawn at on a 1080p screen.
@@ -558,13 +558,13 @@ async function playlistsOf(target) {
 const CURATED = new Map([
   ['collections', {
     name: 'Collections',
-    filter: { id: 'collection', name: 'Collection' },
+    filter: { id: 'collection', name: 'Collection', meaning: 'collection' },
     listsOf: async (target, sections) => collectionsOf(target, sections || await sectionsOf(target)),
     pathOf: (id) => `/library/collections/${encodeURIComponent(id)}/children`,
   }],
   ['playlists', {
     name: 'Playlists',
-    filter: { id: 'playlist', name: 'Playlist' },
+    filter: { id: 'playlist', name: 'Playlist', meaning: 'playlist' },
     listsOf: playlistsOf,
     pathOf: (id) => `/playlists/${encodeURIComponent(id)}/items`,
   }],
@@ -1092,7 +1092,7 @@ export default {
       if (lists.length === 0) return [];
       return [{ ...curated.filter, options: lists.map(({ id, name }) => ({ id, name })), init: openingIdOf(lists) }];
     }
-    return [{ id: SORT_FILTER, name: 'Sort', options: SORT_OPTIONS, init: ADDED_SORT }];
+    return [{ id: SORT_FILTER, name: 'Sort', meaning: 'sort', options: SORT_OPTIONS, init: ADDED_SORT }];
   },
 
   async getMediaList(categoryId, options) {

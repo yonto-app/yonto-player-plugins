@@ -62,6 +62,9 @@ test('filters offer type statically, and the genres and years the library actual
   assert.deepEqual(filters[2].options.map((o) => o.id), ['2014', '2010', '2008']);
   assert.deepEqual(filters[3].options.map((o) => o.id), ['added', 'title', 'year', 'rating']);
   assert.equal(filters[3].init, 'added');
+  assert.deepEqual(filters.map((f) => f.meaning), ['type', 'genre', 'year', 'sort']);
+  assert.deepEqual(filters[0].options.map((o) => o.meaning), ['movies', 'series']);
+  assert.deepEqual(filters[3].options.map((o) => o.meaning), ['recentlyAdded', 'title', 'year', 'rating']);
 });
 
 test('a listing asks for the year and the ids alone, never the fields a summary cannot carry', async () => {
@@ -390,10 +393,10 @@ test('a box set and a video playlist are picked by name, and each lists its titl
   const { engine: e } = engine();
 
   assert.deepEqual(await e.call('getFilters', ['collections']), [
-    { id: 'collection', name: 'Collection', options: [{ id: BOX_SET_ID, name: 'Night Films' }], init: BOX_SET_ID },
+    { id: 'collection', name: 'Collection', meaning: 'collection', options: [{ id: BOX_SET_ID, name: 'Night Films' }], init: BOX_SET_ID },
   ]);
   assert.deepEqual(await e.call('getFilters', ['playlists']), [
-    { id: 'playlist', name: 'Playlist', options: [{ id: PLAYLIST_ID, name: 'Weekend Mix' }], init: PLAYLIST_ID },
+    { id: 'playlist', name: 'Playlist', meaning: 'playlist', options: [{ id: PLAYLIST_ID, name: 'Weekend Mix' }], init: PLAYLIST_ID },
   ]);
   const boxSet = await e.call('getMediaList', ['collections', { page: 1, filters: { collection: BOX_SET_ID } }]);
   assert.deepEqual(boxSet.map((item) => item.title), ['Big Buck Bunny', 'The Boy in the Plastic Bubble']);

@@ -22,12 +22,23 @@
       "properties": {
         "id": { "type": "string", "minLength": 1 },
         "name": { "type": "string", "minLength": 1 },
+        "meaning": {
+          "$comment": "Contract 35: what the group is, where it is one the host words itself in the viewer's language; `name` is what an older host, and a host that does not know the meaning, shows. A host ignores a meaning it does not know, and an option's meaning on a group.",
+          "enum": ["type", "genre", "year", "sort", "collection", "playlist"]
+        },
         "options": {
           "type": "array",
           "items": {
             "type": "object",
             "required": ["id", "name"],
-            "properties": { "id": { "type": "string" }, "name": { "type": "string" } }
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "meaning": {
+                "$comment": "Contract 35: what the option is, where it is one the host words itself, as the group's own `meaning`: a type's movies and series, a sort's recentlyAdded, title, year and rating. A host ignores a group's meaning on an option.",
+                "enum": ["movies", "series", "recentlyAdded", "title", "year", "rating"]
+              }
+            }
           }
         },
         "init": {

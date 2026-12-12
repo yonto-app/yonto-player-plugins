@@ -99,6 +99,7 @@ The Kotlin interface's default probes `getCategories()`, which is exactly what a
 ## The latest first (2026-10-29)
 
 A Home shelf is a library's first page with no filters, so a listing is the latest first, and the Sort group (Recently added, Title, Year, Rating) opens on that.
+Type, Genre, Year and Sort, Type's two options, Sort's four and the Collection and Playlist filters each carry a `meaning`, so the app words them in the viewer's language; the English `name` beside it is what an app from before shows. A genre, a year and a list stay as the server names them.
 `DateLastContentAdded` is `DateLastMediaAdded`, which a film never has, hence `,DateCreated` after it.
 Jellyfin sets a series' `DateLastMediaAdded` when the series is first added and never again: on 10.10.7 a third episode left it where it was, while the server's own `Items/Latest` put the series first (a known gap, features.jellyfin.org posts/3236).
 So the latest first page reads the library's 200 newest episodes (`IsMissing=false`, since a placeholder for a missing episode is no arrival), takes their first 40 series in that order (an `Ids` list a server's request line holds), asks for those with the listing's own type, genre and year so a filter still holds, and puts them ahead of the rest; a lead that fails is dropped and the page is the server's order. A film library is asked too, since a listing does not know its library's type, and answers with nothing; `Items/Latest` itself answers a bare array and an episode where a series had one new, which is why it is not read.

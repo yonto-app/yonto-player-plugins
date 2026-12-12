@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "jellyfin",
   "name": "Jellyfin",
-  "version": "1.21.0",
+  "version": "1.22.0",
   "contractVersion": 23,
   "description": "A Jellyfin media server, reached with an ordinary login or with a server-generated API key.",
   "probeQuery": "bubble",
@@ -76,19 +76,19 @@ const GENRE_FILTER = 'genre';
 const YEAR_FILTER = 'year';
 const SORT_FILTER = 'sort';
 const TYPE_OPTIONS = [
-  { id: 'Movie', name: 'Movies' },
-  { id: 'Series', name: 'Series' },
+  { id: 'Movie', name: 'Movies', meaning: 'movies' },
+  { id: 'Series', name: 'Series', meaning: 'series' },
 ];
 
 // A listing with no sort is a Home shelf, so it is the latest first: a series by its newest episode.
 const ADDED_SORT = 'added';
 const SORTS = {
-  [ADDED_SORT]: { name: 'Recently added', by: 'DateLastContentAdded,DateCreated', order: 'Descending' },
-  title: { name: 'Title', by: 'SortName', order: 'Ascending' },
-  year: { name: 'Year', by: 'ProductionYear,SortName', order: 'Descending,Ascending' },
-  rating: { name: 'Rating', by: 'CommunityRating,SortName', order: 'Descending,Ascending' },
+  [ADDED_SORT]: { name: 'Recently added', meaning: 'recentlyAdded', by: 'DateLastContentAdded,DateCreated', order: 'Descending' },
+  title: { name: 'Title', meaning: 'title', by: 'SortName', order: 'Ascending' },
+  year: { name: 'Year', meaning: 'year', by: 'ProductionYear,SortName', order: 'Descending,Ascending' },
+  rating: { name: 'Rating', meaning: 'rating', by: 'CommunityRating,SortName', order: 'Descending,Ascending' },
 };
-const SORT_OPTIONS = Object.keys(SORTS).map((id) => ({ id, name: SORTS[id].name }));
+const SORT_OPTIONS = Object.keys(SORTS).map((id) => ({ id, name: SORTS[id].name, meaning: SORTS[id].meaning }));
 // How many of a library's newest episodes are read for the series they belong to, and how many of those series
 // lead, which keeps the `Ids` list of the second ask short enough for any server's request line.
 const NEWEST_EPISODE_COUNT = 200;
@@ -1119,8 +1119,8 @@ function episodeResume(episode) {
 // What was curated on the server: a category after the libraries, in Browse and not on Home, whose one
 // filter names the list it shows. It offers no Sort, since a list keeps the server's order.
 const CURATED = new Map([
-  ['collections', { name: 'Collections', type: 'BoxSet', filter: { id: 'collection', name: 'Collection' } }],
-  ['playlists', { name: 'Playlists', type: 'Playlist', filter: { id: 'playlist', name: 'Playlist' } }],
+  ['collections', { name: 'Collections', type: 'BoxSet', filter: { id: 'collection', name: 'Collection', meaning: 'collection' } }],
+  ['playlists', { name: 'Playlists', type: 'Playlist', filter: { id: 'playlist', name: 'Playlist', meaning: 'playlist' } }],
 ]);
 // Not `ChildCount`, which a server counts for each list: Emby took 10 s over 87 box sets.
 const CURATED_FIELDS = 'DateCreated,DateLastMediaAdded';
@@ -1329,20 +1329,22 @@ export default {
       IncludeItemTypes: ALL_ITEM_TYPES,
     });
     return [
-      { id: TYPE_FILTER, name: 'Type', options: TYPE_OPTIONS },
+      { id: TYPE_FILTER, name: 'Type', meaning: 'type', options: TYPE_OPTIONS },
       {
         id: GENRE_FILTER,
         name: 'Genre',
+        meaning: 'genre',
         options: (available.Genres || []).slice().sort()
           .map((genre) => ({ id: genre, name: genre })),
       },
       {
         id: YEAR_FILTER,
         name: 'Year',
+        meaning: 'year',
         options: (available.Years || []).slice().sort((a, b) => b - a)
           .map((year) => ({ id: String(year), name: String(year) })),
       },
-      { id: SORT_FILTER, name: 'Sort', options: SORT_OPTIONS, init: ADDED_SORT },
+      { id: SORT_FILTER, name: 'Sort', meaning: 'sort', options: SORT_OPTIONS, init: ADDED_SORT },
     ];
   },
 

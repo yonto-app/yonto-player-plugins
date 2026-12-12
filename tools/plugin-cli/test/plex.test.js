@@ -66,6 +66,7 @@ test('a listing pages with the container start and size', async () => {
 test('a listing is the latest first unless another sort is picked, a show by its newest episode', async () => {
   const filters = await replayed().engine.call('getFilters', ['1']);
   assert.deepEqual(filters.map((f) => [f.id, f.init, f.options.map((o) => o.id)]), [['sort', 'added', ['added', 'title', 'year', 'rating']]]);
+  assert.deepEqual(filters.map((f) => [f.meaning, f.options.map((o) => o.meaning)]), [['sort', ['recentlyAdded', 'title', 'year', 'rating']]]);
 
   const sorted = async (chosen) => {
     const { engine, requests } = answering(200, { MediaContainer: { Metadata: [] } });
@@ -436,10 +437,10 @@ test('a collection and a playlist are picked by name, and each lists its titles 
   const { engine, requests } = replayed();
 
   assert.deepEqual(await engine.call('getFilters', ['collections']), [
-    { id: 'collection', name: 'Collection', options: [{ id: '20', name: 'Blender films' }], init: '20' },
+    { id: 'collection', name: 'Collection', meaning: 'collection', options: [{ id: '20', name: 'Blender films' }], init: '20' },
   ]);
   assert.deepEqual(await engine.call('getFilters', ['playlists']), [
-    { id: 'playlist', name: 'Playlist', options: [{ id: '22', name: 'Movie night' }], init: '22' },
+    { id: 'playlist', name: 'Playlist', meaning: 'playlist', options: [{ id: '22', name: 'Movie night' }], init: '22' },
   ]);
   const collection = await engine.call('getMediaList', ['collections', { page: 1, filters: { collection: '20' } }]);
   assert.deepEqual(collection.map((item) => [item.id, item.title]), [['2', 'Sintel'], ['1', 'Big Buck Bunny']]);

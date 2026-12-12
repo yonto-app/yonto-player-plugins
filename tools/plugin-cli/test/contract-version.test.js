@@ -562,7 +562,11 @@ test('a plugin that may answer with a result field is justified in declaring its
   });
 
   const home = { name: RESULT_FIELDS.CATEGORY_HOME, version: 30 };
-  assert.deepEqual(withFilters.mayAnswerWith, [{ name: RESULT_FIELDS.FILTER_INIT, version: RECORD.since[RESULT_FIELDS.FILTER_INIT] }, home]);
+  assert.deepEqual(withFilters.mayAnswerWith, [
+    { name: RESULT_FIELDS.FILTER_INIT, version: RECORD.since[RESULT_FIELDS.FILTER_INIT] },
+    { name: RESULT_FIELDS.FILTER_MEANING, version: 35 },
+    home,
+  ]);
   assert.equal(withFilters.required, 1, 'may is not must: an older app still runs it');
   assert.deepEqual(without.mayAnswerWith, [home]);
 });

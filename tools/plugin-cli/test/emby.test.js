@@ -47,6 +47,9 @@ test('genres and years come from their own endpoints, since Emby has no /Items/F
   assert.deepEqual(filters[2].options.map((o) => o.id), ['2014', '2010']);
   assert.deepEqual(filters[3].options.map((o) => o.id), ['added', 'title', 'year', 'rating']);
   assert.equal(filters[3].init, 'added');
+  assert.deepEqual(filters.map((f) => f.meaning), ['type', 'genre', 'year', 'sort']);
+  assert.deepEqual(filters[0].options.map((o) => o.meaning), ['movies', 'series']);
+  assert.deepEqual(filters[3].options.map((o) => o.meaning), ['recentlyAdded', 'title', 'year', 'rating']);
   assert.deepEqual(requests.map((r) => r.url.split('?')[0].split('/emby/')[1]).sort(), ['Genres', 'Years']);
 });
 
@@ -1043,10 +1046,10 @@ test('a box set and a playlist are picked by name, and a playlist with no video 
   const { engine, sent } = curated();
 
   assert.deepEqual(await engine.call('getFilters', ['collections']), [
-    { id: 'collection', name: 'Collection', options: [{ id: '40', name: 'Night Films' }], init: '40' },
+    { id: 'collection', name: 'Collection', meaning: 'collection', options: [{ id: '40', name: 'Night Films' }], init: '40' },
   ]);
   assert.deepEqual(await engine.call('getFilters', ['playlists']), [
-    { id: 'playlist', name: 'Playlist', options: [{ id: '41', name: 'Weekend Mix' }], init: '41' },
+    { id: 'playlist', name: 'Playlist', meaning: 'playlist', options: [{ id: '41', name: 'Weekend Mix' }], init: '41' },
   ]);
   const counted = sent.filter((r) => r.url.includes('Limit=0')).map((r) => new URL(r.url).searchParams);
   assert.deepEqual(counted.map((p) => p.get('ParentId')).sort(), ['41', '42']);

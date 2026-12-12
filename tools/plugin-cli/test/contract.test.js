@@ -190,6 +190,17 @@ test('a filter group\'s init names one of its own options, or the answer is refu
   assert.equal(validateResult('getFilters', [group('')]).valid, false);
 });
 
+test('a filter group and an option name only a meaning the contract words, each in its own place', () => {
+  const sort = (meaning, optionMeaning) => ({
+    id: 'sort', name: 'Sort', meaning, options: [{ id: 'added', name: 'Recently added', meaning: optionMeaning }],
+  });
+
+  assert.equal(validateResult('getFilters', [sort('sort', 'recentlyAdded')]).valid, true);
+  assert.deepEqual(validateResult('getFilters', [sort('mood', 'recentlyAdded')]).errors.map((e) => e.path), ['/0/meaning']);
+  assert.deepEqual(validateResult('getFilters', [sort('sort', 'sort')]).errors.map((e) => e.path), ['/0/options/0/meaning']);
+  assert.deepEqual(validateResult('getFilters', [sort('recentlyAdded', 'recentlyAdded')]).errors.map((e) => e.path), ['/0/meaning']);
+});
+
 test('a summary needs an id and a title and nothing else', () => {
   assert.equal(validateResult('getMediaList', [{ id: '1', title: '庆余年' }]).valid, true);
 });

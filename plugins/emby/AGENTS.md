@@ -67,6 +67,7 @@ A server that gives no answer is `unreachable` (contract 16); every status is an
 ## The latest first (2026-10-29)
 
 A Home shelf is a library's first page with no filters, so a listing is the latest first, and the Sort group (Recently added, Title, Year, Rating) opens on that.
+Type, Genre, Year and Sort, Type's two options, Sort's four and the Collection and Playlist filters each carry a `meaning`, so the app words them in the viewer's language; the English `name` beside it is what an app from before shows. A genre, a year and a list stay as the server names them.
 On 4.10.0.40 `DateLastContentAdded` moved a series to the top when an episode was added and dated a film as `DateCreated` does; `SortOrder` takes one direction per key.
 An unknown `SortBy` is an error, not a fallback.
 

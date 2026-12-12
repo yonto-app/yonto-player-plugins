@@ -72,6 +72,7 @@ Paging arguments go in the query rather than as headers, which Plex accepts too,
 
 A Home shelf is a library's first page with no filters, so a listing is the latest first, and the Sort group (Recently added, Title, Year, Rating) opens on that.
 `episode.addedAt:desc` is a show section's *Last Episode Date Added*, which on PMS 1.43.4 moved a show to the top when an episode was added; a film section answers it as its own `addedAt:desc`, so one sort serves both and a listing needs no section type.
+Sort and its four options and the Collection and Playlist filters each carry a `meaning`, so the app words them in the viewer's language; the English `name` beside it is what an app from before shows. A list stays as the server names it.
 `/library/sections/{key}/sorts` lists what a section takes.
 
 ## Collections and playlists (2026-11-26)
