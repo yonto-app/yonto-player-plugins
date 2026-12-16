@@ -1,5 +1,5 @@
 {
-  "$comment": "What bounds a call, scaled down to a one-second budget, with room enough either side of it that a process descheduled for a few hundred milliseconds under load changes no outcome: the budget is the JS a call runs, summed over its runs, and time parked on a host function is not counted. Each case runs call-budget-plugin.js on a fresh host with `budgetMs` as its call budget and every request answering after `siteAnswersAfterMs`, after one call to `ready`, which pays for the module body, unless the case says `warmsUp: false`. `answers` is the method's answer, or `fails` its error code, and `endsWithinMs` is when the call ends, measured from its start. test/call-budget.test.js walks it through the CLI's engine and CallBudgetRecordTest through the device's runtime.",
+  "$comment": "What bounds a call, scaled down to a one-second budget, with room enough either side of it that a process descheduled for a few hundred milliseconds under load changes no outcome: the budget is the JS a call runs, summed over its runs, and time parked on a host function is not counted. Each case runs call-budget-plugin.js on a fresh host with `budgetMs` as its call budget and every request answering after `siteAnswersAfterMs`, after one call to `ready`, which pays for the module body, unless the case says `warmsUp: false`. `answers` is the method's answer, or `fails` its error code, and `endsWithinMs` is when the call ends, measured from its start. A call cut after a wait can end a little before the wait plus the budget: the run that sends a request goes on after the site's clock has started, so that run's tail is both JS time and wait, and a pause there (a collection, a descheduled thread) makes it milliseconds. So those cases' earliest end is halfway between a host that counts the wait, which cuts the call as the answer arrives, and one that does not. test/call-budget.test.js walks it through the CLI's engine and CallBudgetRecordTest through the device's runtime.",
   "budgetMs": 1000,
   "siteAnswersAfterMs": 3000,
   "cases": [
@@ -22,7 +22,7 @@
       "method": "waitThenSpin",
       "args": [],
       "fails": "TIMEOUT",
-      "endsWithinMs": [4000, 5500]
+      "endsWithinMs": [3500, 5500]
     },
     {
       "why": "a call that answers with a request still out ends once the request is answered and the work on it has run",
@@ -36,7 +36,7 @@
       "method": "leaves",
       "args": [1500],
       "fails": "TIMEOUT",
-      "endsWithinMs": [4000, 5500]
+      "endsWithinMs": [3500, 5500]
     },
     {
       "why": "the module body's JS is spent from the first call's budget, so 500 ms of it and 700 ms of the call's own is too much",

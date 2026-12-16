@@ -6,7 +6,7 @@ A source is a black box to the app: it depends on the `ContentSourceAdapter` int
 the domain models in `content/`, never on a particular provider.
 These files are where that boundary is written down, and they are the only place it
 is written down once for the app, the plugins and the CLI at the same time.
-All but `licence-token-v1.json`, `setup-v1.json`, `remote-v1` and `purchases-v1` are also published, with the CLI, in yonto-app/yonto-player-plugins.
+All but `licence-token-v1.json`, `setup-v1.json`, `remote-v1`, `purchases-v1` and `dialogue-v1` are also published, with the CLI, in yonto-app/yonto-player-plugins.
 `sync-v1.md`, `sync-v1.json` and `licence-token-v1.json`, which the sync server's tests read, are also published with it in yonto-app/yonto-player-sync-server.
 
 | File | What it defines | Who reads it |
@@ -25,6 +25,7 @@ All but `licence-token-v1.json`, `setup-v1.json`, `remote-v1` and `purchases-v1`
 | `setup-v1.json` | *Set up from your phone*'s test vectors, copied as they are from the licensing service's `tests/vectors/setup-v1.json`: a secret and what it derives (both keys, the token and its hash, the code, the fragment), a form and a reply with their IVs, associated data and envelopes, and envelopes that must not open | `SetupVectorsTest` and `SetupEnvelopeVectorsTest` (in `SetupVectors.kt`, a copy `SetupVectorsCopyTest` holds to this file) |
 | `sync-v1.md` | Sync's wire contract: the keys a sync key derives, a record as a server holds it (an HMAC id, the stamp and flags in the clear, the rest sealed), the server's endpoints for accounts, devices, records and joining, the wrap a key travels to another device in, the match code and the recovery key (`docs/design/2026-10-27-sync-ready-records.md`) | `SyncKey.kt`, `KeyWrap.kt` and `RecoveryKey.kt`, the sync server, anyone writing another |
 | `sync-v1.json` | Sync's test vectors, written by `tools/sync-vectors/generate.mjs` from Node's own crypto: the derived keys, record ids, records sealed and the changes that must not open, a wrap, a match code and recovery keys | `SyncVectorsTest`, `SyncEnvelopeVectorsTest` (in `SyncVectors.kt`, a copy `SyncVectorsCopyTest` holds to this file), the Apple hosts' `SyncVectorsTests` and `sync-server/`'s tests, which read this file in place |
+| `dialogue-v1.md`, `dialogue-v1.json` | Voice boost and Night mode's filter, step by step, and the cases a port is tested against: 16-bit input, its settings as they change, and the output (`docs/design/2026-12-15-voice-boost-and-night-mode.md`) | `DialogueVectorsTest` (`DialogueFilter`), and the C filter libVLC will carry |
 | `index.schema.json` | Where plugins and catalogs are listed: `plugins`, Yonto's own list of plugins to install (id, name, version, contract, `provides`, the manifest's `handles`, and the versioned zip's `url` with its sha256), and `sites`, the 仓/XPTV list of catalogs, where Yonto's own are `type` 50 entries with `ext.yontoType` saying which catalog type (a name by `yonto-type-name.schema.json`) and `ext.config` its payload, held to that type's schema in `yonto-types/` (`docs/design/2026-09-23-the-app-reads-every-index.md`). A plugin is never a `sites` entry (2026-10-09) | `tools/plugin-cli` (`index`, via `src/index-document.js`, reading through `src/index-reader.js`), `IndexReader.kt` by hand |
 
 ## What `contract-versions.json` does and does not carry
