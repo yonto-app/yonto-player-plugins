@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "xptv-js",
   "name": "XPTV format",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "contractVersion": 28,
   "description": "Reads catalogs written for the XPTV format. Each is a small program, which Yonto Player fetches from the address you supply and runs in its sandbox; Yonto Player includes no catalog.",
   "probeQuery": "画皮",
@@ -28,7 +28,130 @@
   ],
   "capabilities": [
     { "type": "browserCheck", "fromConfig": true }
-  ]
+  ],
+  "translations": {
+    "Program address": {
+      "zh": "程序地址",
+      "zh-Hant": "程式位址",
+      "es": "Dirección del programa",
+      "pt": "Endereço do programa",
+      "fr": "Adresse du programme",
+      "de": "Programmadresse",
+      "ja": "プログラムのアドレス",
+      "ko": "프로그램 주소",
+      "ru": "Адрес программы"
+    },
+    "Class name (optional)": {
+      "zh": "类名（可选）",
+      "zh-Hant": "類別名稱（選填）",
+      "es": "Nombre de la clase (opcional)",
+      "pt": "Nome da classe (opcional)",
+      "fr": "Nom de la classe (facultatif)",
+      "de": "Klassenname (optional)",
+      "ja": "クラス名（任意）",
+      "ko": "클래스 이름 (선택)",
+      "ru": "Имя класса (необязательно)"
+    },
+    "The program address isn't a full http(s) address. Check it.": {
+      "zh": "程序地址不是完整的 http(s) 地址，请检查。",
+      "zh-Hant": "程式位址不是完整的 http(s) 位址，請檢查。",
+      "es": "La dirección del programa no es una dirección http(s) completa. Revísala.",
+      "pt": "O endereço do programa não é um endereço http(s) completo. Confira.",
+      "fr": "L’adresse du programme n’est pas une adresse http(s) complète. Vérifiez-la.",
+      "de": "Die Programmadresse ist keine vollständige http(s)-Adresse. Prüfen Sie sie.",
+      "ja": "プログラムのアドレスが完全な http(s) アドレスではありません。確認してください。",
+      "ko": "프로그램 주소가 완전한 http(s) 주소가 아니에요. 주소를 확인하세요.",
+      "ru": "Адрес программы не является полным адресом http(s). Проверьте его."
+    },
+    "Can't download this source's program right now. Try again later.": {
+      "zh": "暂时无法下载此片源的程序，请稍后重试。",
+      "zh-Hant": "目前無法下載此來源的程式，請稍後再試。",
+      "es": "No se puede descargar el programa de esta fuente ahora mismo. Vuelve a intentarlo más tarde.",
+      "pt": "Não foi possível baixar o programa desta fonte agora. Tente de novo mais tarde.",
+      "fr": "Impossible de télécharger le programme de cette source pour le moment. Réessayez plus tard.",
+      "de": "Das Programm dieser Quelle lässt sich gerade nicht herunterladen. Versuchen Sie es später erneut.",
+      "ja": "現在このソースのプログラムをダウンロードできません。しばらくしてからもう一度お試しください。",
+      "ko": "지금은 이 소스의 프로그램을 내려받을 수 없어요. 나중에 다시 시도하세요.",
+      "ru": "Сейчас не удаётся скачать программу этого источника. Повторите попытку позже."
+    },
+    "This source's program is too large to load.": {
+      "zh": "此片源的程序太大，无法加载。",
+      "zh-Hant": "此來源的程式太大，無法載入。",
+      "es": "El programa de esta fuente es demasiado grande para cargarlo.",
+      "pt": "O programa desta fonte é grande demais para carregar.",
+      "fr": "Le programme de cette source est trop volumineux pour être chargé.",
+      "de": "Das Programm dieser Quelle ist zu groß zum Laden.",
+      "ja": "このソースのプログラムは大きすぎて読み込めません。",
+      "ko": "이 소스의 프로그램이 너무 커서 불러올 수 없어요.",
+      "ru": "Программа этого источника слишком большая, чтобы её загрузить."
+    },
+    "This source's program won't run. It may be out of date.": {
+      "zh": "此片源的程序无法运行，可能已过时。",
+      "zh-Hant": "此來源的程式無法執行，可能已過時。",
+      "es": "El programa de esta fuente no se ejecuta. Puede que esté desactualizado.",
+      "pt": "O programa desta fonte não roda. Talvez esteja desatualizado.",
+      "fr": "Le programme de cette source ne s’exécute pas. Il est peut-être obsolète.",
+      "de": "Das Programm dieser Quelle lässt sich nicht ausführen. Es ist möglicherweise veraltet.",
+      "ja": "このソースのプログラムを実行できません。古くなっている可能性があります。",
+      "ko": "이 소스의 프로그램을 실행할 수 없어요. 오래된 버전일 수 있어요.",
+      "ru": "Программа этого источника не запускается. Возможно, она устарела."
+    },
+    "This source's website isn't available right now. Try again later.": {
+      "zh": "此片源的网站暂时无法访问，请稍后重试。",
+      "zh-Hant": "此來源的網站目前無法使用，請稍後再試。",
+      "es": "El sitio web de esta fuente no está disponible ahora mismo. Vuelve a intentarlo más tarde.",
+      "pt": "O site desta fonte não está disponível agora. Tente de novo mais tarde.",
+      "fr": "Le site web de cette source n’est pas disponible pour le moment. Réessayez plus tard.",
+      "de": "Die Website dieser Quelle ist gerade nicht verfügbar. Versuchen Sie es später erneut.",
+      "ja": "現在このソースのウェブサイトを利用できません。しばらくしてからもう一度お試しください。",
+      "ko": "지금은 이 소스의 웹사이트를 이용할 수 없어요. 나중에 다시 시도하세요.",
+      "ru": "Сайт этого источника сейчас недоступен. Повторите попытку позже."
+    },
+    "This source has no categories to browse. Use search instead.": {
+      "zh": "此片源没有可浏览的分类，请改用搜索。",
+      "zh-Hant": "此來源沒有可瀏覽的分類，請改用搜尋。",
+      "es": "Esta fuente no tiene categorías que explorar. Usa la búsqueda.",
+      "pt": "Esta fonte não tem categorias para navegar. Use a busca.",
+      "fr": "Cette source n’a pas de catégories à parcourir. Utilisez plutôt la recherche.",
+      "de": "Diese Quelle hat keine Kategorien zum Stöbern. Verwenden Sie stattdessen die Suche.",
+      "ja": "このソースには閲覧できるカテゴリがありません。代わりに検索を使ってください。",
+      "ko": "이 소스에는 둘러볼 카테고리가 없어요. 대신 검색을 이용하세요.",
+      "ru": "В этом источнике нет категорий для просмотра. Воспользуйтесь поиском."
+    },
+    "This source gave no address to play.": {
+      "zh": "此片源没有提供可播放的地址。",
+      "zh-Hant": "此來源沒有提供可播放的位址。",
+      "es": "Esta fuente no dio ninguna dirección que reproducir.",
+      "pt": "Esta fonte não deu nenhum endereço para reproduzir.",
+      "fr": "Cette source n’a donné aucune adresse à lire.",
+      "de": "Diese Quelle hat keine Adresse zum Abspielen geliefert.",
+      "ja": "このソースから再生用のアドレスが提供されませんでした。",
+      "ko": "이 소스가 재생할 주소를 주지 않았어요.",
+      "ru": "Этот источник не дал адреса для воспроизведения."
+    },
+    "This title has nothing to play.": {
+      "zh": "此影片没有可播放的内容。",
+      "zh-Hant": "此影片沒有可播放的內容。",
+      "es": "Este título no tiene nada que reproducir.",
+      "pt": "Este título não tem nada para reproduzir.",
+      "fr": "Ce titre n’a rien à lire.",
+      "de": "Dieser Titel hat nichts zum Abspielen.",
+      "ja": "この作品には再生できるものがありません。",
+      "ko": "이 작품에는 재생할 항목이 없어요.",
+      "ru": "Для этого названия нечего воспроизвести."
+    },
+    "This title can't be played in this version yet, only browsed.": {
+      "zh": "此版本暂时无法播放此影片，只能浏览。",
+      "zh-Hant": "此版本暫時無法播放此影片，只能瀏覽。",
+      "es": "Este título aún no se puede reproducir en esta versión, solo explorar.",
+      "pt": "Este título ainda não pode ser reproduzido nesta versão, só navegado.",
+      "fr": "Ce titre ne peut pas encore être lu dans cette version, seulement parcouru.",
+      "de": "Dieser Titel lässt sich in dieser Version noch nicht abspielen, nur durchstöbern.",
+      "ja": "このバージョンではまだこの作品を再生できません。閲覧のみ可能です。",
+      "ko": "이 작품은 이 버전에서 아직 재생할 수 없고 둘러보기만 할 수 있어요.",
+      "ru": "Это название пока нельзя воспроизвести в этой версии, только просмотреть в каталоге."
+    }
+  }
 }
 */
 // The loader for one `xptv-js` catalog: a stranger's program at `ext`, compiled with `new
@@ -197,13 +320,8 @@ const NO_STREAM_MESSAGE = 'This source gave no address to play.';
 // A title for an id whose name is missing, which only an id this plugin did not write can be.
 const UNTITLED = '未命名';
 
-function noTracksMessage(title) {
-  return `"${title}" has nothing to play.`;
-}
-
-function notPlayableMessage(title) {
-  return `"${title}" can't be played in this version yet, only browsed.`;
-}
+const NO_TRACKS_MESSAGE = 'This title has nothing to play.';
+const NOT_PLAYABLE_MESSAGE = "This title can't be played in this version yet, only browsed.";
 
 /**
  * The browser checks this plugin's own shims raise, so the catches below let them past with their
@@ -901,7 +1019,7 @@ async function pluginDetail(entry, id) {
   await flushCache();
   const lines = trackLines(answer);
   const tracks = lines.flatMap((group) => group.tracks);
-  if (tracks.length === 0) throw orSiteDown(yonto.error.unavailable(noTracksMessage(title)));
+  if (tracks.length === 0) throw orSiteDown(yonto.error.unavailable(NO_TRACKS_MESSAGE));
   const shareCount = tracks.filter((track) => str(track?.pan) !== '').length;
   log('info', `catalog ${entry.logName}: ${tracks.length} tracks, ${shareCount} of them a share`, entry);
 
@@ -923,7 +1041,7 @@ async function pluginDetail(entry, id) {
   }
   const shareLine = shareLineBeside(new Set(episodes.map((episode) => episode.line)));
   const options = [...episodes, ...shareOptions(shares, shareLine)];
-  if (options.length === 0) throw yonto.error.unavailable(notPlayableMessage(title));
+  if (options.length === 0) throw yonto.error.unavailable(NOT_PLAYABLE_MESSAGE);
 
   const detail = { id, title, playbackOptions: options };
   if (poster !== '') detail.posterUrl = poster;

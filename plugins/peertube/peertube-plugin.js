@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "peertube",
   "name": "PeerTube",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "contractVersion": 21,
   "description": "Your own PeerTube instance on the TV: what is new, what is trending and each of its channels, with captions. Sign in to watch your private videos too. Not affiliated with PeerTube or Framasoft.",
   "probeQuery": "tomatoes",
@@ -34,7 +34,196 @@
       "default": "false"
     }
   ],
-  "capabilities": []
+  "capabilities": [],
+  "translations": {
+    "Instance address": {
+      "zh": "实例地址",
+      "zh-Hant": "實例位址",
+      "es": "Dirección de la instancia",
+      "pt": "Endereço da instância",
+      "fr": "Adresse de l’instance",
+      "de": "Instanzadresse",
+      "ja": "インスタンスのアドレス",
+      "ko": "인스턴스 주소",
+      "ru": "Адрес инстанса"
+    },
+    "Username (only for private videos)": {
+      "zh": "用户名（仅用于非公开视频）",
+      "zh-Hant": "使用者名稱（僅用於非公開影片）",
+      "es": "Usuario (solo para vídeos privados)",
+      "pt": "Usuário (só para vídeos privados)",
+      "fr": "Identifiant (seulement pour les vidéos privées)",
+      "de": "Benutzername (nur für private Videos)",
+      "ja": "ユーザー名（非公開の動画のみ）",
+      "ko": "사용자 이름(비공개 동영상에만 필요)",
+      "ru": "Имя пользователя (только для приватных видео)"
+    },
+    "Password": {
+      "zh": "密码",
+      "zh-Hant": "密碼",
+      "es": "Contraseña",
+      "pt": "Senha",
+      "fr": "Mot de passe",
+      "de": "Passwort",
+      "ja": "パスワード",
+      "ko": "비밀번호",
+      "ru": "Пароль"
+    },
+    "Include videos from instances it follows": {
+      "zh": "包含其关注的实例中的视频",
+      "zh-Hant": "包含其追蹤的實例中的影片",
+      "es": "Incluir vídeos de las instancias que sigue",
+      "pt": "Incluir vídeos das instâncias que ela segue",
+      "fr": "Inclure les vidéos des instances qu’elle suit",
+      "de": "Videos von Instanzen einbeziehen, denen sie folgt",
+      "ja": "フォローしているインスタンスの動画も含める",
+      "ko": "이 인스턴스가 팔로우하는 인스턴스의 동영상 포함",
+      "ru": "Включать видео с инстансов, на которые он подписан"
+    },
+    "The instance answered with an error.": {
+      "zh": "实例返回了错误。",
+      "zh-Hant": "實例回應了錯誤。",
+      "es": "La instancia respondió con un error.",
+      "pt": "A instância respondeu com um erro.",
+      "fr": "L’instance a répondu par une erreur.",
+      "de": "Die Instanz hat mit einem Fehler geantwortet.",
+      "ja": "インスタンスがエラーを返しました。",
+      "ko": "인스턴스가 오류로 응답했어요.",
+      "ru": "Инстанс ответил ошибкой."
+    },
+    "The instance did not answer.": {
+      "zh": "实例没有响应。",
+      "zh-Hant": "實例沒有回應。",
+      "es": "La instancia no respondió.",
+      "pt": "A instância não respondeu.",
+      "fr": "L’instance n’a pas répondu.",
+      "de": "Die Instanz hat nicht geantwortet.",
+      "ja": "インスタンスから応答がありませんでした。",
+      "ko": "인스턴스가 응답하지 않았어요.",
+      "ru": "Инстанс не ответил."
+    },
+    "The address answered with a page that is not PeerTube: check the instance address.": {
+      "zh": "此地址返回的页面不是 PeerTube：请检查实例地址。",
+      "zh-Hant": "此位址回應的頁面不是 PeerTube：請檢查實例位址。",
+      "es": "La dirección respondió con una página que no es de PeerTube: revisa la dirección de la instancia.",
+      "pt": "O endereço respondeu com uma página que não é do PeerTube: confira o endereço da instância.",
+      "fr": "L’adresse a répondu par une page qui n’est pas PeerTube : vérifiez l’adresse de l’instance.",
+      "de": "Die Adresse hat mit einer Seite geantwortet, die nicht PeerTube ist: Prüfen Sie die Instanzadresse.",
+      "ja": "このアドレスから返されたページは PeerTube ではありません。インスタンスのアドレスを確認してください。",
+      "ko": "이 주소가 PeerTube가 아닌 페이지로 응답했어요. 인스턴스 주소를 확인하세요.",
+      "ru": "По этому адресу ответила страница, которая не относится к PeerTube: проверьте адрес инстанса."
+    },
+    "This video is still being processed on the instance. Try again later.": {
+      "zh": "此视频仍在实例上处理中，请稍后重试。",
+      "zh-Hant": "此影片仍在實例上處理中，請稍後再試。",
+      "es": "Este vídeo aún se está procesando en la instancia. Vuelve a intentarlo más tarde.",
+      "pt": "Este vídeo ainda está sendo processado na instância. Tente de novo mais tarde.",
+      "fr": "Cette vidéo est encore en cours de traitement sur l’instance. Réessayez plus tard.",
+      "de": "Dieses Video wird auf der Instanz noch verarbeitet. Versuchen Sie es später erneut.",
+      "ja": "この動画はまだインスタンスで処理中です。しばらくしてからもう一度お試しください。",
+      "ko": "이 동영상은 아직 인스턴스에서 처리 중이에요. 나중에 다시 시도하세요.",
+      "ru": "Это видео ещё обрабатывается на инстансе. Повторите попытку позже."
+    },
+    "This video is not public. Add your username and password to this source to watch it.": {
+      "zh": "此视频未公开。请在此片源中填写您的用户名和密码后观看。",
+      "zh-Hant": "此影片未公開。請在此來源中填寫您的使用者名稱和密碼後觀看。",
+      "es": "Este vídeo no es público. Añade tu usuario y tu contraseña a esta fuente para verlo.",
+      "pt": "Este vídeo não é público. Adicione seu usuário e sua senha a esta fonte para assistir.",
+      "fr": "Cette vidéo n’est pas publique. Ajoutez votre identifiant et votre mot de passe à cette source pour la regarder.",
+      "de": "Dieses Video ist nicht öffentlich. Fügen Sie dieser Quelle Ihren Benutzernamen und Ihr Passwort hinzu, um es anzusehen.",
+      "ja": "この動画は公開されていません。視聴するには、このソースにユーザー名とパスワードを追加してください。",
+      "ko": "이 동영상은 공개 동영상이 아니에요. 보려면 이 소스에 사용자 이름과 비밀번호를 추가하세요.",
+      "ru": "Это видео не публичное. Чтобы посмотреть его, добавьте в этот источник своё имя пользователя и пароль."
+    },
+    "This video has a password of its own, which Yonto Player cannot ask for yet.": {
+      "zh": "此视频设有单独的密码，杨桃播放器暂时无法请您输入该密码。",
+      "zh-Hant": "此影片設有專屬密碼，楊桃播放器目前還無法請您輸入此密碼。",
+      "es": "Este vídeo tiene su propia contraseña, que Yonto Player aún no puede pedir.",
+      "pt": "Este vídeo tem uma senha própria, que o Yonto Player ainda não consegue pedir.",
+      "fr": "Cette vidéo a son propre mot de passe, que Yonto Player ne peut pas encore demander.",
+      "de": "Dieses Video hat ein eigenes Passwort, nach dem Yonto Player noch nicht fragen kann.",
+      "ja": "この動画には独自のパスワードが設定されていますが、Yonto Player はまだそれを尋ねることができません。",
+      "ko": "이 동영상에는 자체 비밀번호가 있는데, Yonto Player는 아직 이를 물어볼 수 없어요.",
+      "ru": "У этого видео собственный пароль, а Yonto Player пока не умеет его запрашивать."
+    },
+    "Fill in both the username and the password, or neither to watch public videos only.": {
+      "zh": "请同时填写用户名和密码；如果只观看公开视频，请都不填写。",
+      "zh-Hant": "請同時填寫使用者名稱和密碼；若只觀看公開影片，請都不要填寫。",
+      "es": "Rellena el usuario y la contraseña, o ninguno de los dos para ver solo vídeos públicos.",
+      "pt": "Preencha o usuário e a senha, ou nenhum dos dois para assistir só a vídeos públicos.",
+      "fr": "Renseignez l’identifiant et le mot de passe, ou aucun des deux pour ne regarder que les vidéos publiques.",
+      "de": "Geben Sie Benutzername und Passwort beide ein, oder keines von beiden, um nur öffentliche Videos anzusehen.",
+      "ja": "ユーザー名とパスワードを両方入力してください。公開動画だけを見る場合は、どちらも空欄にしてください。",
+      "ko": "사용자 이름과 비밀번호를 모두 입력하세요. 공개 동영상만 보려면 둘 다 비워 두세요.",
+      "ru": "Укажите и имя пользователя, и пароль или не указывайте ничего, чтобы смотреть только публичные видео."
+    },
+    "Check the username and password by editing the source in Settings.": {
+      "zh": "请在设置中编辑此片源，检查用户名和密码。",
+      "zh-Hant": "請在設定中編輯此來源，檢查使用者名稱和密碼。",
+      "es": "Revisa el usuario y la contraseña editando la fuente en Ajustes.",
+      "pt": "Confira o usuário e a senha editando a fonte em Ajustes.",
+      "fr": "Vérifiez l’identifiant et le mot de passe en modifiant la source dans les réglages.",
+      "de": "Prüfen Sie Benutzername und Passwort, indem Sie die Quelle in den Einstellungen bearbeiten.",
+      "ja": "設定でソースを編集し、ユーザー名とパスワードを確認してください。",
+      "ko": "설정에서 소스를 편집해 사용자 이름과 비밀번호를 확인하세요.",
+      "ru": "Проверьте имя пользователя и пароль, изменив источник в настройках."
+    },
+    "This account signs in with two-factor authentication, which Yonto Player cannot do yet.": {
+      "zh": "此账户使用两步验证登录，杨桃播放器暂时不支持。",
+      "zh-Hant": "此帳號使用雙重驗證登入，楊桃播放器目前尚不支援。",
+      "es": "Esta cuenta inicia sesión con verificación en dos pasos, que Yonto Player aún no admite.",
+      "pt": "Esta conta entra com autenticação de dois fatores, que o Yonto Player ainda não suporta.",
+      "fr": "Ce compte se connecte avec une authentification à deux facteurs, que Yonto Player ne prend pas encore en charge.",
+      "de": "Dieses Konto meldet sich mit Zwei-Faktor-Authentifizierung an, die Yonto Player noch nicht beherrscht.",
+      "ja": "このアカウントは 2 段階認証でサインインしますが、Yonto Player はまだ対応していません。",
+      "ko": "이 계정은 2단계 인증으로 로그인하는데, Yonto Player는 아직 이를 지원하지 않아요.",
+      "ru": "Эта учётная запись входит с двухфакторной аутентификацией, которую Yonto Player пока не поддерживает."
+    },
+    "This account is blocked on the instance.": {
+      "zh": "此账户已在实例上被封禁。",
+      "zh-Hant": "此帳號已在實例上遭到封鎖。",
+      "es": "Esta cuenta está bloqueada en la instancia.",
+      "pt": "Esta conta está bloqueada na instância.",
+      "fr": "Ce compte est bloqué sur l’instance.",
+      "de": "Dieses Konto ist auf der Instanz gesperrt.",
+      "ja": "このアカウントはインスタンスでブロックされています。",
+      "ko": "이 계정은 인스턴스에서 차단됐어요.",
+      "ru": "Эта учётная запись заблокирована на инстансе."
+    },
+    "The instance is refusing sign-ins for a while. Try again in a few minutes.": {
+      "zh": "实例暂时拒绝登录，请几分钟后重试。",
+      "zh-Hant": "實例暫時拒絕登入，請幾分鐘後再試。",
+      "es": "La instancia está rechazando los inicios de sesión durante un rato. Vuelve a intentarlo en unos minutos.",
+      "pt": "A instância está recusando logins por um tempo. Tente de novo em alguns minutos.",
+      "fr": "L’instance refuse les connexions pour un moment. Réessayez dans quelques minutes.",
+      "de": "Die Instanz lehnt Anmeldungen vorübergehend ab. Versuchen Sie es in ein paar Minuten erneut.",
+      "ja": "インスタンスが一時的にサインインを拒否しています。数分してからもう一度お試しください。",
+      "ko": "인스턴스가 한동안 로그인을 거부하고 있어요. 몇 분 뒤에 다시 시도하세요.",
+      "ru": "Инстанс временно не принимает входы. Повторите попытку через несколько минут."
+    },
+    "Signing in failed: the instance answered with an error.": {
+      "zh": "登录失败：实例返回了错误。",
+      "zh-Hant": "登入失敗：實例回應了錯誤。",
+      "es": "No se pudo iniciar sesión: la instancia respondió con un error.",
+      "pt": "O login falhou: a instância respondeu com um erro.",
+      "fr": "La connexion a échoué : l’instance a répondu par une erreur.",
+      "de": "Anmeldung fehlgeschlagen: Die Instanz hat mit einem Fehler geantwortet.",
+      "ja": "サインインできませんでした。インスタンスがエラーを返しました。",
+      "ko": "로그인하지 못했어요. 인스턴스가 오류로 응답했어요.",
+      "ru": "Не удалось войти: инстанс ответил ошибкой."
+    },
+    "Check this account's permissions on the instance.": {
+      "zh": "请在实例上检查此账户的权限。",
+      "zh-Hant": "請在實例上檢查此帳號的權限。",
+      "es": "Revisa los permisos de esta cuenta en la instancia.",
+      "pt": "Confira as permissões desta conta na instância.",
+      "fr": "Vérifiez les autorisations de ce compte sur l’instance.",
+      "de": "Prüfen Sie die Berechtigungen dieses Kontos auf der Instanz.",
+      "ja": "インスタンスでこのアカウントの権限を確認してください。",
+      "ko": "인스턴스에서 이 계정의 권한을 확인하세요.",
+      "ru": "Проверьте права этой учётной записи на инстансе."
+    }
+  }
 }
 */
 // One PeerTube instance (https://joinpeertube.org), through its REST API. plugins/peertube/AGENTS.md

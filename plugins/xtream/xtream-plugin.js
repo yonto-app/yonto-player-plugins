@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "xtream",
   "name": "Xtream Codes",
-  "version": "1.1.1",
+  "version": "1.3.0",
   "contractVersion": 29,
   "description": "Plays the live channels, films and series of an Xtream Codes panel, grouped the way the panel groups them. You supply the server and your login; Yonto Player includes no subscription.",
   "probeQuery": "news",
@@ -15,7 +15,9 @@
       "label": "Server URL",
       "type": "url",
       "required": true,
-      "placeholder": "http://example.com:8080"
+      "placeholder": "http://example.com:8080",
+      "defaultScheme": "http",
+      "stripFrom": ["player_api.php", "get.php"]
     },
     {
       "id": "username",
@@ -30,7 +32,185 @@
       "required": true
     }
   ],
-  "capabilities": []
+  "capabilities": [],
+  "translations": {
+    "Server URL": {
+      "zh": "服务器地址",
+      "zh-Hant": "伺服器位址",
+      "es": "URL del servidor",
+      "pt": "URL do servidor",
+      "fr": "URL du serveur",
+      "de": "Server-URL",
+      "ja": "サーバーの URL",
+      "ko": "서버 URL",
+      "ru": "URL сервера"
+    },
+    "Username": {
+      "zh": "用户名",
+      "zh-Hant": "使用者名稱",
+      "es": "Usuario",
+      "pt": "Usuário",
+      "fr": "Identifiant",
+      "de": "Benutzername",
+      "ja": "ユーザー名",
+      "ko": "사용자 이름",
+      "ru": "Имя пользователя"
+    },
+    "Password": {
+      "zh": "密码",
+      "zh-Hant": "密碼",
+      "es": "Contraseña",
+      "pt": "Senha",
+      "fr": "Mot de passe",
+      "de": "Passwort",
+      "ja": "パスワード",
+      "ko": "비밀번호",
+      "ru": "Пароль"
+    },
+    "The server URL must start with http:// or https://.": {
+      "zh": "服务器地址必须以 http:// 或 https:// 开头。",
+      "zh-Hant": "伺服器位址必須以 http:// 或 https:// 開頭。",
+      "es": "La URL del servidor debe empezar por http:// o https://.",
+      "pt": "A URL do servidor precisa começar com http:// ou https://.",
+      "fr": "L’URL du serveur doit commencer par http:// ou https://.",
+      "de": "Die Server-URL muss mit http:// oder https:// beginnen.",
+      "ja": "サーバーの URL は http:// または https:// で始まる必要があります。",
+      "ko": "서버 URL은 http:// 또는 https://로 시작해야 해요.",
+      "ru": "URL сервера должен начинаться с http:// или https://."
+    },
+    "The server URL can't be used. Check it.": {
+      "zh": "服务器地址无法使用，请检查。",
+      "zh-Hant": "伺服器位址無法使用，請檢查。",
+      "es": "La URL del servidor no se puede usar. Revísala.",
+      "pt": "A URL do servidor não pode ser usada. Confira.",
+      "fr": "L’URL du serveur est inutilisable. Vérifiez-la.",
+      "de": "Die Server-URL kann nicht verwendet werden. Prüfen Sie sie.",
+      "ja": "サーバーの URL は使用できません。確認してください。",
+      "ko": "서버 URL을 사용할 수 없어요. 주소를 확인하세요.",
+      "ru": "URL сервера нельзя использовать. Проверьте его."
+    },
+    "Can't reach this panel right now. Try again later.": {
+      "zh": "暂时无法连接此面板，请稍后重试。",
+      "zh-Hant": "目前無法連線至此面板，請稍後再試。",
+      "es": "No se puede acceder a este panel ahora mismo. Vuelve a intentarlo más tarde.",
+      "pt": "Não foi possível acessar este painel agora. Tente de novo mais tarde.",
+      "fr": "Impossible de joindre ce panel pour le moment. Réessayez plus tard.",
+      "de": "Dieses Panel ist gerade nicht erreichbar. Versuchen Sie es später erneut.",
+      "ja": "現在このパネルに接続できません。しばらくしてからもう一度お試しください。",
+      "ko": "지금은 이 패널에 연결할 수 없어요. 나중에 다시 시도하세요.",
+      "ru": "Сейчас не удаётся связаться с этой панелью. Повторите попытку позже."
+    },
+    "The panel didn't accept this username and password.": {
+      "zh": "面板未接受此用户名和密码。",
+      "zh-Hant": "面板未接受此使用者名稱和密碼。",
+      "es": "El panel no aceptó este usuario y esta contraseña.",
+      "pt": "O painel não aceitou este usuário e esta senha.",
+      "fr": "Le panel n’a pas accepté cet identifiant et ce mot de passe.",
+      "de": "Das Panel hat diesen Benutzernamen und dieses Passwort nicht akzeptiert.",
+      "ja": "パネルがこのユーザー名とパスワードを受け付けませんでした。",
+      "ko": "패널이 이 사용자 이름과 비밀번호를 받아들이지 않았어요.",
+      "ru": "Панель не приняла это имя пользователя и пароль."
+    },
+    "There's no Xtream Codes panel at this address, or it didn't accept this username and password.": {
+      "zh": "此地址下没有 Xtream Codes 面板，或面板未接受此用户名和密码。",
+      "zh-Hant": "此位址下沒有 Xtream Codes 面板，或面板未接受此使用者名稱和密碼。",
+      "es": "No hay ningún panel de Xtream Codes en esta dirección, o no aceptó este usuario y esta contraseña.",
+      "pt": "Não há nenhum painel Xtream Codes neste endereço, ou ele não aceitou este usuário e esta senha.",
+      "fr": "Il n’y a pas de panel Xtream Codes à cette adresse, ou il n’a pas accepté cet identifiant et ce mot de passe.",
+      "de": "Unter dieser Adresse gibt es kein Xtream-Codes-Panel, oder es hat diesen Benutzernamen und dieses Passwort nicht akzeptiert.",
+      "ja": "このアドレスに Xtream Codes パネルがないか、このユーザー名とパスワードが受け付けられませんでした。",
+      "ko": "이 주소에 Xtream Codes 패널이 없거나, 패널이 이 사용자 이름과 비밀번호를 받아들이지 않았어요.",
+      "ru": "По этому адресу нет панели Xtream Codes, или она не приняла это имя пользователя и пароль."
+    },
+    "This subscription has expired. Renew it with your provider.": {
+      "zh": "此订阅已过期，请向您的服务商续订。",
+      "zh-Hant": "此訂閱已過期，請向您的業者續訂。",
+      "es": "Esta suscripción ha caducado. Renuévala con tu proveedor.",
+      "pt": "Esta assinatura expirou. Renove com o seu provedor.",
+      "fr": "Cet abonnement a expiré. Renouvelez-le auprès de votre fournisseur.",
+      "de": "Dieses Abo ist abgelaufen. Verlängern Sie es bei Ihrem Anbieter.",
+      "ja": "このサブスクリプションは期限切れです。プロバイダーで更新してください。",
+      "ko": "이 구독이 만료됐어요. 제공업체에서 갱신하세요.",
+      "ru": "Срок действия этой подписки истёк. Продлите её у своего провайдера."
+    },
+    "The panel says this account isn't active. Check with your provider.": {
+      "zh": "面板显示此账户未激活，请向您的服务商确认。",
+      "zh-Hant": "面板顯示此帳號未啟用，請向您的業者確認。",
+      "es": "El panel indica que esta cuenta no está activa. Consúltalo con tu proveedor.",
+      "pt": "O painel diz que esta conta não está ativa. Fale com o seu provedor.",
+      "fr": "Le panel indique que ce compte n’est pas actif. Renseignez-vous auprès de votre fournisseur.",
+      "de": "Laut Panel ist dieses Konto nicht aktiv. Wenden Sie sich an Ihren Anbieter.",
+      "ja": "パネルによると、このアカウントは有効ではありません。プロバイダーに確認してください。",
+      "ko": "패널에 따르면 이 계정은 활성 상태가 아니에요. 제공업체에 문의하세요.",
+      "ru": "Панель сообщает, что эта учётная запись неактивна. Обратитесь к своему провайдеру."
+    },
+    "This panel points at an address Yonto Player won't connect to. Check the server URL.": {
+      "zh": "此面板指向杨桃播放器不会连接的地址，请检查服务器地址。",
+      "zh-Hant": "此面板指向楊桃播放器不會連線的位址，請檢查伺服器位址。",
+      "es": "Este panel apunta a una dirección a la que Yonto Player no se conecta. Revisa la URL del servidor.",
+      "pt": "Este painel aponta para um endereço ao qual o Yonto Player não se conecta. Confira a URL do servidor.",
+      "fr": "Ce panel pointe vers une adresse à laquelle Yonto Player ne se connecte pas. Vérifiez l’URL du serveur.",
+      "de": "Dieses Panel verweist auf eine Adresse, zu der Yonto Player keine Verbindung herstellt. Prüfen Sie die Server-URL.",
+      "ja": "このパネルは、Yonto Player が接続しないアドレスを指しています。サーバーの URL を確認してください。",
+      "ko": "이 패널은 Yonto Player가 연결하지 않는 주소를 가리켜요. 서버 URL을 확인하세요.",
+      "ru": "Эта панель указывает на адрес, к которому Yonto Player не подключается. Проверьте URL сервера."
+    },
+    "This panel's redirects lead nowhere. Check the server URL.": {
+      "zh": "此面板的重定向无法到达目标，请检查服务器地址。",
+      "zh-Hant": "此面板的重新導向無法抵達目標，請檢查伺服器位址。",
+      "es": "Las redirecciones de este panel no llevan a ninguna parte. Revisa la URL del servidor.",
+      "pt": "Os redirecionamentos deste painel não levam a lugar nenhum. Confira a URL do servidor.",
+      "fr": "Les redirections de ce panel ne mènent nulle part. Vérifiez l’URL du serveur.",
+      "de": "Die Weiterleitungen dieses Panels führen ins Leere. Prüfen Sie die Server-URL.",
+      "ja": "このパネルのリダイレクト先にたどり着けません。サーバーの URL を確認してください。",
+      "ko": "이 패널의 리디렉션이 아무 곳으로도 이어지지 않아요. 서버 URL을 확인하세요.",
+      "ru": "Перенаправления этой панели никуда не ведут. Проверьте URL сервера."
+    },
+    "This address answered with something that isn't an Xtream Codes panel. Check the server URL.": {
+      "zh": "此地址返回的内容不是 Xtream Codes 面板，请检查服务器地址。",
+      "zh-Hant": "此位址回應的內容不是 Xtream Codes 面板，請檢查伺服器位址。",
+      "es": "Esta dirección respondió con algo que no es un panel de Xtream Codes. Revisa la URL del servidor.",
+      "pt": "Este endereço respondeu com algo que não é um painel Xtream Codes. Confira a URL do servidor.",
+      "fr": "Cette adresse a répondu par autre chose qu’un panel Xtream Codes. Vérifiez l’URL du serveur.",
+      "de": "Diese Adresse hat mit etwas geantwortet, das kein Xtream-Codes-Panel ist. Prüfen Sie die Server-URL.",
+      "ja": "このアドレスから返された内容は Xtream Codes パネルではありません。サーバーの URL を確認してください。",
+      "ko": "이 주소가 Xtream Codes 패널이 아닌 내용으로 응답했어요. 서버 URL을 확인하세요.",
+      "ru": "По этому адресу ответили не панелью Xtream Codes. Проверьте URL сервера."
+    },
+    "This category is too large to read.": {
+      "zh": "此分类太大，无法读取。",
+      "zh-Hant": "此分類太大，無法讀取。",
+      "es": "Esta categoría es demasiado grande para leerla.",
+      "pt": "Esta categoria é grande demais para ser lida.",
+      "fr": "Cette catégorie est trop volumineuse pour être lue.",
+      "de": "Diese Kategorie ist zu groß zum Lesen.",
+      "ja": "このカテゴリは大きすぎて読み込めません。",
+      "ko": "이 카테고리는 너무 커서 읽을 수 없어요.",
+      "ru": "Эта категория слишком большая, чтобы её прочитать."
+    },
+    "Not every category has been searched yet. Search again to search the rest.": {
+      "zh": "尚未搜索所有分类。再次搜索即可搜索其余分类。",
+      "zh-Hant": "尚未搜尋所有分類。再次搜尋即可搜尋其餘分類。",
+      "es": "Aún no se han buscado todas las categorías. Vuelve a buscar para buscar en el resto.",
+      "pt": "Nem todas as categorias foram buscadas ainda. Busque de novo para buscar no restante.",
+      "fr": "Toutes les catégories n’ont pas encore été parcourues. Relancez la recherche pour chercher dans les autres.",
+      "de": "Noch wurden nicht alle Kategorien durchsucht. Suchen Sie erneut, um die übrigen zu durchsuchen.",
+      "ja": "まだすべてのカテゴリを検索していません。もう一度検索すると、残りを検索します。",
+      "ko": "아직 모든 카테고리를 검색하지 않았어요. 나머지를 검색하려면 다시 검색하세요.",
+      "ru": "Поиск прошёл ещё не по всем категориям. Выполните поиск снова, чтобы проверить остальные."
+    },
+    "Some of this panel's categories couldn't be searched.": {
+      "zh": "此面板的部分分类无法搜索。",
+      "zh-Hant": "此面板的部分分類無法搜尋。",
+      "es": "No se pudo buscar en algunas categorías de este panel.",
+      "pt": "Não foi possível buscar em algumas categorias deste painel.",
+      "fr": "Certaines catégories de ce panel n’ont pas pu être parcourues.",
+      "de": "Einige Kategorien dieses Panels konnten nicht durchsucht werden.",
+      "ja": "このパネルの一部のカテゴリを検索できませんでした。",
+      "ko": "이 패널의 일부 카테고리를 검색할 수 없었어요.",
+      "ru": "По некоторым категориям этой панели не удалось выполнить поиск."
+    }
+  }
 }
 */
 // An Xtream Codes panel, through its `player_api.php`. `plugins/xtream/AGENTS.md` has the API.

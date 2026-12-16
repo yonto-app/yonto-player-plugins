@@ -73,6 +73,21 @@
       "uniqueItems": true,
       "items": { "$ref": "yonto-type-name.schema.json" }
     },
+    "translations": {
+      "$comment": "No contract version: an app that predates it drops the key and shows the plugin's own words, as it always did. `lint` refuses a translation of words the plugin never says, which is what an edited sentence leaves behind. See contracts/content-source-http.md's *A plugin's words in the viewer's language*.",
+      "description": "The plugin's own words in other languages: each configSchema label, placeholder or option label, or each sentence it raises or passes to yonto.partial, exactly as written, mapped to its translation by language tag (`zh`, `zh-Hant`, `es`). A host shows the translation for the language its own words are in, else the one for that language alone (`zh` for `zh-Hant`), else the words as written.",
+      "type": "object",
+      "propertyNames": { "minLength": 1 },
+      "additionalProperties": {
+        "type": "object",
+        "minProperties": 1,
+        "propertyNames": {
+          "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?$",
+          "description": "a language tag: a language, and a script where the language has two (`zh-Hant`)"
+        },
+        "additionalProperties": { "type": "string", "minLength": 1 }
+      }
+    },
     "configSchema": {
       "type": "array",
       "default": [],
@@ -87,6 +102,22 @@
           "required": { "type": "boolean", "default": false },
           "default": { "type": "string" },
           "placeholder": { "type": "string", "minLength": 1 },
+          "defaultPort": {
+            "$comment": "A url field's alone, like the two below. Read by the form, which adds it to an address typed with neither a scheme nor a port; an older host drops the key and saves the address as typed, so it costs no contract version.",
+            "description": "The port the server usually listens on (8096 for Jellyfin), added to an address typed without a scheme or a port.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "defaultScheme": {
+            "description": "The scheme an address typed without one gets. Absent, a host on the viewer's network or one typed with a port gets http, and any other name https.",
+            "enum": ["http", "https"]
+          },
+          "stripFrom": {
+            "description": "Path segments where an address pasted from somewhere else goes on past the server's own (a media server's `web` app): the address is cut at the first, with everything after it.",
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "pattern": "^[^/?#]+$" }
+          },
           "options": {
             "type": "array",
             "items": {

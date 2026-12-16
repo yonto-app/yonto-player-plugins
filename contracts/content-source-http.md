@@ -475,8 +475,8 @@ from the call, or from `'MISCONFIGURED'` written anywhere in its code other
 than as a value it only compares against, and says so.
 
 **Its sentence is read by a viewer, under the same rules as `unavailable`'s
-`reason`**: verbatim, in the language of the source, never a status code, a URL
-or anything else meant for a log, and nothing translates it. Two differences
+`reason`**: verbatim, in the language of the source unless the manifest translates it,
+never a status code, a URL or anything else meant for a log. Two differences
 worth knowing. It is read **twice** — on the error screen *and* as that source's
 row in Settings, which is where a viewer goes to fix it — so keep it to one
 sentence that fits a row. And `unauthenticated(message)` is under those rules
@@ -643,18 +643,21 @@ has that server to solve this on.
   log. Put diagnostics a bug report would want in a `yonto.log` call before throwing,
   the way `cause`'s message is for the log on the app's own HTTP client
   (`ContentSourceException.Unavailable`, above) rather than for `reason`.
-- **`reason` is in whatever language its author wrote it in, and nothing translates it.**
+- **`reason` is in whatever language its author wrote it in, unless the manifest translates it.**
   A host tells a plugin nothing about the viewer: there is no locale on the `yonto`
-  surface and there is not going to be one. So a plugin picks one language and a viewer
-  reading another gets a sentence they may not be able to read, under a headline the app
-  *has* localised — which is what the bundled Chinese sources do today, and it is accepted
-  rather than a bug to be fixed (2026-09-21).
+  surface and there is not going to be one. So a plugin picks one language, and a host shows a
+  viewer reading another the translation its manifest's `translations` gives for that exact
+  sentence (*A plugin's words in the viewer's language*, below), and otherwise the sentence as
+  written, under a headline the app *has* localised. A sentence with no translation is still
+  accepted rather than a bug to be fixed: that is what the Chinese site scrapers do
+ (2026-09-21), and the public plugins translate
+  every sentence into every language the apps speak (2026-12-16).
 
   The reasoning is that a plugin's sentence is the only thing on that screen which knows
   *why* the source could not answer — which site of a 仓 is resting, that a search is not
   supported, that a config names no usable site — and losing that to make every error
-  translatable would cost more than it buys, for an app whose sources are
-  Chinese-language sites and whose viewer reads the language they chose those sources in.
+  one of the app's own would cost more than it buys. A translation keeps the sentence the
+  plugin's own and only changes its language.
 
   What follows for a plugin author: write `reason` in the language of the source you are
   scraping, and **name the part of the source that failed rather than the source** — the
@@ -715,9 +718,9 @@ some of the servers behind it did not answer is the case it was added for. It ar
 
 - **The answer is still the answer.** Nothing about the call fails, and the host renders what
   came back exactly as it would have without the sentence.
-- **`reason` follows the rules for `unavailable`'s**: verbatim, in the language of the source,
-  one sentence that fits under a row, never a status code, a URL or anything meant for a log.
-  Nothing translates it. The app cleans it like any other line a viewer reads (above).
+- **`reason` follows the rules for `unavailable`'s**: verbatim, in the language of the source
+  unless the manifest translates it, one sentence that fits under a row, never a status code,
+  a URL or anything meant for a log. The app cleans it like any other line a viewer reads (above).
   Name the part that is missing — `四个站点中有一个没有回应，结果可能不全` — rather than the source.
 - **It belongs to the call it was said in.** The last one said wins; a string that is blank
   once cleaned (a lone BEL is), or anything that is not a string, takes it back. Blank is
@@ -933,8 +936,9 @@ and dropped into *Connection: OK*.
 The precedent for drawing it bare is `misconfigured`'s sentence, above: that one is already
 read on this same row with no frame in front of it, for the same reason — which field is
 blank is the source's to say and no fixed line can.
-And like every other string a plugin writes for a viewer, a `summary` is in the language of
-the source and nothing translates it (2026-09-21).
+And a `summary` is in the language of the source: a manifest's `translations` reaches a
+plugin's form and its raised and partial sentences, not what a method answers with
+ (2026-09-21).
 So: one sentence that fits a row, and never a bare count.
 `可以读取的片库 12/14` is one, as the retired `plugins/xptv` answered it.
 
@@ -1151,6 +1155,33 @@ same file, compressed. A zip with a separate manifest in it is refused rather th
 two places that can disagree about where a plugin may reach is precisely what the header was
 chosen to avoid.
 
+### A plugin's words in the viewer's language
+
+A manifest may carry `translations`: each of the plugin's own words, exactly as it writes them,
+mapped to their translation by language tag, a language and, where the language has two
+scripts, the script (`zh`, `zh-Hant`, `es`).
+
+```json
+"translations": {
+  "Server URL": { "zh": "服务器地址", "zh-Hant": "伺服器位址", "es": "URL del servidor" },
+  "Check the username and password by editing the source in Settings.": { "zh": "请在设置中编辑此片源，检查用户名和密码。" }
+}
+```
+
+- **What it covers**: a `configSchema` field's `label`, `placeholder` and each option's `label`,
+  and the sentence a plugin raises with `unauthenticated`, `misconfigured`, `unavailable` or
+  `unreachable`, or passes to `yonto.partial`. Not a title, a category, a filter (a `meaning`
+  does that) or anything else a method answers with.
+- **A host picks, the plugin never knows.** The app shows the translation for the language its
+  own words are in, the tag in its strings' `plugin_language`; else the one for that language
+  alone, so `zh-Hant` reads `zh`'s; else the words as written. Nothing is added to the `yonto`
+  surface. The CLI shows the words as written.
+- **Matched whole and exactly.** A sentence built at run time from pieces, a title in it say,
+  matches nothing, so a plugin that wants it translated writes it as one fixed literal.
+  `lint` refuses a key that is no label, placeholder or option label of the form and no string
+  literal in the code, as an edited sentence leaves its old translation behind.
+- **Without a version of its own**: an older app drops the key and shows the words as written.
+
 ### What it must export
 
 Four methods are required, because a host calls them with nothing to fall back on. The rest
@@ -1298,8 +1329,9 @@ from version 10 up to this change draws its chooser; an app after it installs th
 draws the field as a text box, which is what any type a build does not know gets.
 If choosing libraries up front comes back, it comes back with the code that reads the answer.
 
-**A field with no answer is no key at all, on both hosts.** Every answer is trimmed, and one
-that is empty after that is left out of `yonto.config` rather than handed over as `""`, so
+**A field with no answer is no key at all, on both hosts.** Every answer but a `secret`'s is
+trimmed, since a password may start or end with a space, and a
+blank one is left out of `yonto.config` rather than handed over as `""`, so
 `yonto.config.x || FALLBACK` and `'x' in yonto.config` say the same thing wherever a plugin
 runs. A `bool` is the exception by design: always present, and always `'true'` or `'false'`.
 `tools/plugin-cli/conformance/config.json` is the record both hosts are held to; they used to
@@ -1328,6 +1360,33 @@ so a `default` of `192.168.1.1:8080` is stored as `http://192.168.1.1:8080` and 
 the string it came from. A host comparing those two strings would call a manifest's own
 default a viewer's word and exempt it from this floor, which is the floor defeated by a
 spelling.
+
+**A `url` value is completed the way the field says.** An address typed without a scheme
+gets `http` where it names a host on the viewer's network (an IP address, a name with no dot,
+`.local`, `.lan`, `.home`, `.internal`, `.localdomain`, `.home.arpa`) or carries a port, and
+`https` for any other name; a mangled `http:/host` or `http//host` is mended and doubled
+slashes in the path are dropped. A `url` field may declare three keys to say more, none of
+which costs a contract version, since an older host drops them and stores the address as
+typed:
+
+- `defaultPort`: the port the server usually listens on (8096 for Jellyfin), added, over
+  `http`, to a host on the viewer's network typed with neither a scheme nor a port. One typed
+  with either is the viewer's choice, and any other name is usually a server behind a proxy,
+  so it gets `https` and no port.
+- `defaultScheme`: `http` or `https`, for an address typed without one, in place of the rule
+  above.
+- `stripFrom`: path segments where an address pasted from somewhere else goes on past the
+  server's own, such as a media server's `web` app: the address is cut at the first of them,
+  with everything after it, query and fragment included. `http://192.168.1.20:8096/web/index.html#!/home`
+  is stored as `http://192.168.1.20:8096`, and `https://example.com/jellyfin/web/#/home` as
+  `https://example.com/jellyfin`.
+
+The editor says what it will store under the field as it is typed, and when a test fails
+because nothing answered there, it asks the same host on the other scheme and, where no port
+was typed, on `defaultPort` and none, and offers whichever answers. A test signs in, so an
+address typed with `https` is never asked over plain `http`; the editor only suggests it. A catalog's typed value
+gets the scheme and port and keeps its path as written. Both hosts store a value this way
+(`tools/plugin-cli/conformance/config.json`).
 
 **A stored `url` value has no trailing slash on its path.** Most are an address a plugin
 appends its own paths to, so `https://site/` and `https://site/api/` are stored as
@@ -2550,6 +2609,9 @@ app. What changed, changed on a newer app for a plugin that fetched more than 16
 `bodyBase64` after its call, and no number a plugin declares could have protected either.
 The limit's rise to 32 MB is versionless the same way: an older
 app refuses a body over 16 MB as `RESPONSE_TOO_LARGE`, which a plugin already has to handle.
+A manifest's `translations` is versionless the same way: an older
+app drops the key and shows the plugin's words as written, as it did before it, so a version
+would gate nothing.
 `unauthenticated`'s `{ signIn: false }` is versionless the same way: an
 older app ignores the option and offers the sign-in for that refusal, as it did for every
 refusal, and the plugin runs on it exactly as before, so a version would gate nothing.

@@ -28,6 +28,7 @@ import { buildPlugin, bundleRoot } from './build.js';
 import { configOf } from './config.js';
 import { contractVersionOf, LATEST, OLDEST } from './contract-version.js';
 import { handlesRefusals } from './yonto-types.js';
+import { unsaidTranslations } from './translations.js';
 import { repoReport } from './repo-doctor.js';
 import { initPlugin, templateNames } from './init.js';
 import { METHODS, OPTIONAL_METHODS } from './contract.js';
@@ -355,6 +356,14 @@ async function lint(dir) {
       `${unreachable.map((f) => `configSchema.${f.id} default ${f.default}`).join(', ')} names no host — ` +
       'the editor refuses one on Save, so a viewer could never keep it',
       { unreachable: unreachable.map((f) => f.id) });
+  }
+
+  const unsaid = unsaidTranslations(manifest, built.sources);
+  if (unsaid.length > 0) {
+    throw new PluginError(Code.MANIFEST_INVALID,
+      `translations names words this plugin never says: ${unsaid.map((words) => JSON.stringify(words)).join(', ')} — ` +
+      'a key is a configSchema label, placeholder or option label, or a string literal in the code, exactly as written',
+      { unsaid });
   }
 
   // `provides` is the manifest's word about what this plugin is, and a television takes it

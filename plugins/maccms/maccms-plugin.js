@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "maccms",
   "name": "MacCMS format",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "contractVersion": 28,
   "description": "Reads sites that serve the MacCMS format, over their JSON or XML API. You supply the address; Yonto Player includes no site.",
   "probeQuery": "画皮",
@@ -35,7 +35,196 @@
       "default": "true"
     }
   ],
-  "capabilities": []
+  "capabilities": [],
+  "translations": {
+    "API address": {
+      "zh": "API 地址",
+      "zh-Hant": "API 位址",
+      "es": "Dirección de la API",
+      "pt": "Endereço da API",
+      "fr": "Adresse de l’API",
+      "de": "API-Adresse",
+      "ja": "API のアドレス",
+      "ko": "API 주소",
+      "ru": "Адрес API"
+    },
+    "API format": {
+      "zh": "API 格式",
+      "zh-Hant": "API 格式",
+      "es": "Formato de la API",
+      "pt": "Formato da API",
+      "fr": "Format de l’API",
+      "de": "API-Format",
+      "ja": "API の形式",
+      "ko": "API 형식",
+      "ru": "Формат API"
+    },
+    "JSON": {
+      "zh": "JSON",
+      "zh-Hant": "JSON",
+      "es": "JSON",
+      "pt": "JSON",
+      "fr": "JSON",
+      "de": "JSON",
+      "ja": "JSON",
+      "ko": "JSON",
+      "ru": "JSON"
+    },
+    "XML": {
+      "zh": "XML",
+      "zh-Hant": "XML",
+      "es": "XML",
+      "pt": "XML",
+      "fr": "XML",
+      "de": "XML",
+      "ja": "XML",
+      "ko": "XML",
+      "ru": "XML"
+    },
+    "Supports search": {
+      "zh": "支持搜索",
+      "zh-Hant": "支援搜尋",
+      "es": "Admite búsqueda",
+      "pt": "Tem busca",
+      "fr": "Prend en charge la recherche",
+      "de": "Unterstützt Suche",
+      "ja": "検索に対応",
+      "ko": "검색 지원",
+      "ru": "Поддерживает поиск"
+    },
+    "This search can't be sent. Try different words.": {
+      "zh": "无法发送此搜索，请换个关键词试试。",
+      "zh-Hant": "無法送出此搜尋，請換個關鍵字試試。",
+      "es": "Esta búsqueda no se puede enviar. Prueba con otras palabras.",
+      "pt": "Não foi possível enviar esta busca. Tente outras palavras.",
+      "fr": "Impossible d’envoyer cette recherche. Essayez d’autres mots.",
+      "de": "Diese Suche kann nicht gesendet werden. Versuchen Sie andere Wörter.",
+      "ja": "この検索は送信できません。別の言葉でお試しください。",
+      "ko": "이 검색어로는 검색할 수 없어요. 다른 단어로 검색해 보세요.",
+      "ru": "Этот поисковый запрос нельзя отправить. Попробуйте другие слова."
+    },
+    "Can't reach this source right now. Try again later.": {
+      "zh": "暂时无法连接此片源，请稍后重试。",
+      "zh-Hant": "目前無法連線至此來源，請稍後再試。",
+      "es": "No se puede acceder a esta fuente ahora mismo. Vuelve a intentarlo más tarde.",
+      "pt": "Não foi possível acessar esta fonte agora. Tente de novo mais tarde.",
+      "fr": "Impossible de joindre cette source pour le moment. Réessayez plus tard.",
+      "de": "Diese Quelle ist gerade nicht erreichbar. Versuchen Sie es später erneut.",
+      "ja": "現在このソースに接続できません。しばらくしてからもう一度お試しください。",
+      "ko": "지금은 이 소스에 연결할 수 없어요. 나중에 다시 시도하세요.",
+      "ru": "Сейчас не удаётся связаться с этим источником. Повторите попытку позже."
+    },
+    "This source refused access. Try another source.": {
+      "zh": "此片源拒绝了访问，请换一个片源。",
+      "zh-Hant": "此來源拒絕了存取，請改用其他來源。",
+      "es": "Esta fuente denegó el acceso. Prueba con otra fuente.",
+      "pt": "Esta fonte recusou o acesso. Tente outra fonte.",
+      "fr": "Cette source a refusé l’accès. Essayez une autre source.",
+      "de": "Diese Quelle hat den Zugriff verweigert. Versuchen Sie eine andere Quelle.",
+      "ja": "このソースがアクセスを拒否しました。別のソースをお試しください。",
+      "ko": "이 소스가 접근을 거부했어요. 다른 소스를 이용해 보세요.",
+      "ru": "Этот источник отказал в доступе. Попробуйте другой источник."
+    },
+    "This source answered with something that can't be read. Try another source.": {
+      "zh": "此片源返回的内容无法读取，请换一个片源。",
+      "zh-Hant": "此來源回應的內容無法讀取，請改用其他來源。",
+      "es": "Esta fuente respondió con algo que no se puede leer. Prueba con otra fuente.",
+      "pt": "Esta fonte respondeu com algo que não dá para ler. Tente outra fonte.",
+      "fr": "Cette source a répondu par quelque chose d’illisible. Essayez une autre source.",
+      "de": "Diese Quelle hat mit etwas geantwortet, das sich nicht lesen lässt. Versuchen Sie eine andere Quelle.",
+      "ja": "このソースから返された内容を読み込めません。別のソースをお試しください。",
+      "ko": "이 소스가 읽을 수 없는 내용으로 응답했어요. 다른 소스를 이용해 보세요.",
+      "ru": "Этот источник ответил тем, что нельзя прочитать. Попробуйте другой источник."
+    },
+    "This source returned nothing this time. Try again later.": {
+      "zh": "此片源这次没有返回任何内容，请稍后重试。",
+      "zh-Hant": "此來源這次沒有傳回任何內容，請稍後再試。",
+      "es": "Esta fuente no devolvió nada esta vez. Vuelve a intentarlo más tarde.",
+      "pt": "Esta fonte não retornou nada desta vez. Tente de novo mais tarde.",
+      "fr": "Cette source n’a rien renvoyé cette fois. Réessayez plus tard.",
+      "de": "Diese Quelle hat diesmal nichts geliefert. Versuchen Sie es später erneut.",
+      "ja": "今回このソースからは何も返されませんでした。しばらくしてからもう一度お試しください。",
+      "ko": "이번에는 이 소스에서 아무것도 받지 못했어요. 나중에 다시 시도하세요.",
+      "ru": "На этот раз источник ничего не вернул. Повторите попытку позже."
+    },
+    "This source points at an address Yonto Player won't connect to. Check its API address.": {
+      "zh": "此片源指向杨桃播放器不会连接的地址，请检查其 API 地址。",
+      "zh-Hant": "此來源指向楊桃播放器不會連線的位址，請檢查其 API 位址。",
+      "es": "Esta fuente apunta a una dirección a la que Yonto Player no se conecta. Revisa su dirección de la API.",
+      "pt": "Esta fonte aponta para um endereço ao qual o Yonto Player não se conecta. Confira o endereço da API.",
+      "fr": "Cette source pointe vers une adresse à laquelle Yonto Player ne se connecte pas. Vérifiez son adresse de l’API.",
+      "de": "Diese Quelle verweist auf eine Adresse, zu der Yonto Player keine Verbindung herstellt. Prüfen Sie ihre API-Adresse.",
+      "ja": "このソースは、Yonto Player が接続しないアドレスを指しています。API のアドレスを確認してください。",
+      "ko": "이 소스는 Yonto Player가 연결하지 않는 주소를 가리켜요. API 주소를 확인하세요.",
+      "ru": "Этот источник указывает на адрес, к которому Yonto Player не подключается. Проверьте его адрес API."
+    },
+    "The API address must start with http:// or https://.": {
+      "zh": "API 地址必须以 http:// 或 https:// 开头。",
+      "zh-Hant": "API 位址必須以 http:// 或 https:// 開頭。",
+      "es": "La dirección de la API debe empezar por http:// o https://.",
+      "pt": "O endereço da API precisa começar com http:// ou https://.",
+      "fr": "L’adresse de l’API doit commencer par http:// ou https://.",
+      "de": "Die API-Adresse muss mit http:// oder https:// beginnen.",
+      "ja": "API のアドレスは http:// または https:// で始まる必要があります。",
+      "ko": "API 주소는 http:// 또는 https://로 시작해야 해요.",
+      "ru": "Адрес API должен начинаться с http:// или https://."
+    },
+    "The API address can't be used. Check it.": {
+      "zh": "API 地址无法使用，请检查。",
+      "zh-Hant": "API 位址無法使用，請檢查。",
+      "es": "La dirección de la API no se puede usar. Revísala.",
+      "pt": "O endereço da API não pode ser usado. Confira.",
+      "fr": "L’adresse de l’API est inutilisable. Vérifiez-la.",
+      "de": "Die API-Adresse kann nicht verwendet werden. Prüfen Sie sie.",
+      "ja": "API のアドレスは使用できません。確認してください。",
+      "ko": "API 주소를 사용할 수 없어요. 주소를 확인하세요.",
+      "ru": "Адрес API нельзя использовать. Проверьте его."
+    },
+    "This source's redirects lead nowhere. Check its API address.": {
+      "zh": "此片源的重定向无法到达目标，请检查其 API 地址。",
+      "zh-Hant": "此來源的重新導向無法抵達目標，請檢查其 API 位址。",
+      "es": "Las redirecciones de esta fuente no llevan a ninguna parte. Revisa su dirección de la API.",
+      "pt": "Os redirecionamentos desta fonte não levam a lugar nenhum. Confira o endereço da API.",
+      "fr": "Les redirections de cette source ne mènent nulle part. Vérifiez son adresse de l’API.",
+      "de": "Die Weiterleitungen dieser Quelle führen ins Leere. Prüfen Sie ihre API-Adresse.",
+      "ja": "このソースのリダイレクト先にたどり着けません。API のアドレスを確認してください。",
+      "ko": "이 소스의 리디렉션이 아무 곳으로도 이어지지 않아요. API 주소를 확인하세요.",
+      "ru": "Перенаправления этого источника никуда не ведут. Проверьте его адрес API."
+    },
+    "This address is a repo of many sites, not a single MacCMS API. Add it under Repos instead.": {
+      "zh": "此地址是包含多个网站的仓库，而不是单个 MacCMS API。请改为在“仓库”中添加。",
+      "zh-Hant": "此位址是包含許多網站的倉庫，而不是單一 MacCMS API。請改至「倉庫」新增。",
+      "es": "Esta dirección es un repositorio de muchos sitios, no una sola API de MacCMS. Añádela en Repositorios.",
+      "pt": "Este endereço é um repo de muitos sites, não uma única API MacCMS. Adicione-o em Repos.",
+      "fr": "Cette adresse est un repo de nombreux sites, pas une seule API MacCMS. Ajoutez-la plutôt dans Repos.",
+      "de": "Diese Adresse ist ein Repo mit vielen Websites, keine einzelne MacCMS-API. Fügen Sie sie stattdessen unter Repos hinzu.",
+      "ja": "このアドレスは多数のサイトをまとめたリポジトリで、単一の MacCMS API ではありません。代わりに「リポジトリ」から追加してください。",
+      "ko": "이 주소는 MacCMS API 하나가 아니라 여러 사이트를 담은 저장소예요. 대신 저장소에 추가하세요.",
+      "ru": "Этот адрес — репозиторий из множества сайтов, а не отдельный API MacCMS. Добавьте его в разделе «Репозитории»."
+    },
+    "There's no MacCMS API at this address. Check the API address.": {
+      "zh": "此地址下没有 MacCMS API，请检查 API 地址。",
+      "zh-Hant": "此位址下沒有 MacCMS API，請檢查 API 位址。",
+      "es": "No hay ninguna API de MacCMS en esta dirección. Revisa la dirección de la API.",
+      "pt": "Não há nenhuma API MacCMS neste endereço. Confira o endereço da API.",
+      "fr": "Il n’y a pas d’API MacCMS à cette adresse. Vérifiez l’adresse de l’API.",
+      "de": "Unter dieser Adresse gibt es keine MacCMS-API. Prüfen Sie die API-Adresse.",
+      "ja": "このアドレスには MacCMS API がありません。API のアドレスを確認してください。",
+      "ko": "이 주소에 MacCMS API가 없어요. API 주소를 확인하세요.",
+      "ru": "По этому адресу нет API MacCMS. Проверьте адрес API."
+    },
+    "This title has nothing to play.": {
+      "zh": "此影片没有可播放的内容。",
+      "zh-Hant": "此影片沒有可播放的內容。",
+      "es": "Este título no tiene nada que reproducir.",
+      "pt": "Este título não tem nada para reproduzir.",
+      "fr": "Ce titre n’a rien à lire.",
+      "de": "Dieser Titel hat nichts zum Abspielen.",
+      "ja": "この作品には再生できるものがありません。",
+      "ko": "이 작품에는 재생할 항목이 없어요.",
+      "ru": "Для этого названия нечего воспроизвести."
+    }
+  }
 }
 */
 // One MacCMS server, which is one source: the handler for the `maccms-json` and `maccms-xml`
@@ -126,9 +315,7 @@ const INDEX_ADDRESS_MESSAGE = 'This address is a repo of many sites, not a singl
  *  light up as a form to fix. */
 const NO_API_MESSAGE = "There's no MacCMS API at this address. Check the API address.";
 
-function noTracksMessage(title) {
-  return `"${title}" has nothing to play.`;
-}
+const NO_TRACKS_MESSAGE = 'This title has nothing to play.';
 
 const SEARCH_REFUSED = /不支持搜索/;
 const HTTP_URL = /^https?:\/\/\S+$/;
@@ -694,7 +881,7 @@ export default {
     const options = playbackOptions(vod);
     // Refused rather than answered with an empty `playbackOptions`, which reads as a title with
     // nothing to play. A record with no `vod_play_url` is a row the site has not filled in yet.
-    if (options.length === 0) throw yonto.error.unavailable(noTracksMessage(vod.name));
+    if (options.length === 0) throw yonto.error.unavailable(NO_TRACKS_MESSAGE);
     const detail = {
       ...summaryOf(vod),
       genres: vod.genres,

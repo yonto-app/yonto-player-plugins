@@ -477,7 +477,7 @@ test('a title with nothing to play refuses rather than answering an empty detail
   const error = await failure(engine.call('getMediaDetail', ['42']));
 
   assert.equal(error.code, Code.UNAVAILABLE);
-  assert.match(error.message, /画皮/);
+  assert.equal(error.message, 'This title has nothing to play.');
 });
 
 test('a site answering a one-id question with somebody else opens nothing', async () => {

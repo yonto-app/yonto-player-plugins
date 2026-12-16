@@ -723,7 +723,7 @@ test('replay still says to record when the plugin has fixtures but not this one'
   );
 });
 
-// What the editor would have saved: a viewer types `h.tv` on a remote and gets a working
+// What the editor would have saved (https, for a name typed with no port): a viewer types `h.tv` on a remote and gets a working
 // source, so an author who writes the same thing must not get `not a URL: h.tv/list`.
 test('a url field is given a scheme and trimmed, the way the editor saves one', () => {
   assert.throws(
@@ -733,7 +733,7 @@ test('a url field is given a scheme and trimmed, the way the editor saves one', 
       env: { ...process.env, YONTO_PLUGIN_CONFIG: '{"siteUrl":"  h.tv  "}' },
     }),
     (error) => {
-      assert.match(error.stdout, /http:\/\/h\.tv\/list/);
+      assert.match(error.stdout, /https:\/\/h\.tv\/list/);
       return true;
     },
   );
@@ -749,7 +749,7 @@ test('a url field loses its trailing slashes, the way the editor saves one', () 
       env: { ...process.env, YONTO_PLUGIN_CONFIG: '{"siteUrl":"h.tv/base//"}' },
     }),
     (error) => {
-      assert.match(error.stdout, /http:\/\/h\.tv\/base\/list/);
+      assert.match(error.stdout, /https:\/\/h\.tv\/base\/list/);
       return true;
     },
   );

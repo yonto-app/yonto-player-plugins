@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "jellyfin",
   "name": "Jellyfin",
-  "version": "1.22.0",
+  "version": "1.24.0",
   "contractVersion": 23,
   "description": "A Jellyfin media server, reached with an ordinary login or with a server-generated API key.",
   "probeQuery": "bubble",
@@ -16,7 +16,10 @@
       "id": "serverUrl",
       "label": "Server URL",
       "type": "url",
-      "required": true
+      "required": true,
+      "placeholder": "http://192.168.1.20:8096",
+      "defaultPort": 8096,
+      "stripFrom": ["web"]
     },
     {
       "id": "username",
@@ -39,7 +42,174 @@
       "type": "text"
     }
   ],
-  "capabilities": []
+  "capabilities": [],
+  "translations": {
+    "Server URL": {
+      "zh": "服务器地址",
+      "zh-Hant": "伺服器位址",
+      "es": "URL del servidor",
+      "pt": "URL do servidor",
+      "fr": "URL du serveur",
+      "de": "Server-URL",
+      "ja": "サーバーの URL",
+      "ko": "서버 URL",
+      "ru": "URL сервера"
+    },
+    "Username": {
+      "zh": "用户名",
+      "zh-Hant": "使用者名稱",
+      "es": "Usuario",
+      "pt": "Usuário",
+      "fr": "Identifiant",
+      "de": "Benutzername",
+      "ja": "ユーザー名",
+      "ko": "사용자 이름",
+      "ru": "Имя пользователя"
+    },
+    "Password": {
+      "zh": "密码",
+      "zh-Hant": "密碼",
+      "es": "Contraseña",
+      "pt": "Senha",
+      "fr": "Mot de passe",
+      "de": "Passwort",
+      "ja": "パスワード",
+      "ko": "비밀번호",
+      "ru": "Пароль"
+    },
+    "API key (only if you have one)": {
+      "zh": "API 密钥（如有）",
+      "zh-Hant": "API 金鑰（如果有）",
+      "es": "Clave de API (solo si tienes una)",
+      "pt": "Chave de API (só se você tiver uma)",
+      "fr": "Clé d’API (seulement si vous en avez une)",
+      "de": "API-Schlüssel (nur falls vorhanden)",
+      "ja": "API キー（お持ちの場合）",
+      "ko": "API 키(있는 경우에만)",
+      "ru": "Ключ API (только если он есть)"
+    },
+    "User ID (only with an API key)": {
+      "zh": "用户 ID（仅配合 API 密钥使用）",
+      "zh-Hant": "使用者 ID（僅搭配 API 金鑰使用）",
+      "es": "ID de usuario (solo con una clave de API)",
+      "pt": "ID de usuário (só com uma chave de API)",
+      "fr": "ID utilisateur (seulement avec une clé d’API)",
+      "de": "Benutzer-ID (nur mit API-Schlüssel)",
+      "ja": "ユーザー ID（API キーを使う場合のみ）",
+      "ko": "사용자 ID(API 키를 쓸 때만)",
+      "ru": "ID пользователя (только с ключом API)"
+    },
+    "The server answered with an error.": {
+      "zh": "服务器返回了错误。",
+      "zh-Hant": "伺服器回應了錯誤。",
+      "es": "El servidor respondió con un error.",
+      "pt": "O servidor respondeu com um erro.",
+      "fr": "Le serveur a répondu par une erreur.",
+      "de": "Der Server hat mit einem Fehler geantwortet.",
+      "ja": "サーバーがエラーを返しました。",
+      "ko": "서버가 오류로 응답했어요.",
+      "ru": "Сервер ответил ошибкой."
+    },
+    "The server answered with a page that is not the media server: check the server URL.": {
+      "zh": "服务器返回的页面不是媒体服务器：请检查服务器地址。",
+      "zh-Hant": "伺服器回應的頁面不是媒體伺服器：請檢查伺服器位址。",
+      "es": "El servidor respondió con una página que no es del servidor multimedia: revisa la URL del servidor.",
+      "pt": "O servidor respondeu com uma página que não é do servidor de mídia: confira a URL do servidor.",
+      "fr": "Le serveur a répondu par une page qui n’est pas celle du serveur multimédia : vérifiez l’URL du serveur.",
+      "de": "Der Server hat mit einer Seite geantwortet, die nicht vom Medienserver stammt: Prüfen Sie die Server-URL.",
+      "ja": "サーバーから返されたページはメディアサーバーのものではありません。サーバーの URL を確認してください。",
+      "ko": "서버가 미디어 서버가 아닌 페이지로 응답했어요. 서버 URL을 확인하세요.",
+      "ru": "Сервер ответил страницей, которая не относится к медиасерверу: проверьте URL сервера."
+    },
+    "The playback report names an event this source does not send.": {
+      "zh": "播放报告中包含此片源不会发送的事件。",
+      "zh-Hant": "播放回報中含有此來源不會傳送的事件。",
+      "es": "El informe de reproducción nombra un evento que esta fuente no envía.",
+      "pt": "O relatório de reprodução cita um evento que esta fonte não envia.",
+      "fr": "Le rapport de lecture cite un événement que cette source n’envoie pas.",
+      "de": "Die Wiedergabemeldung nennt ein Ereignis, das diese Quelle nicht sendet.",
+      "ja": "再生レポートに、このソースが送信しないイベントが含まれています。",
+      "ko": "재생 보고에 이 소스가 보내지 않는 이벤트가 들어 있어요.",
+      "ru": "В отчёте о воспроизведении указано событие, которое этот источник не отправляет."
+    },
+    "Signing in failed: the server answered with an error.": {
+      "zh": "登录失败：服务器返回了错误。",
+      "zh-Hant": "登入失敗：伺服器回應了錯誤。",
+      "es": "No se pudo iniciar sesión: el servidor respondió con un error.",
+      "pt": "O login falhou: o servidor respondeu com um erro.",
+      "fr": "La connexion a échoué : le serveur a répondu par une erreur.",
+      "de": "Anmeldung fehlgeschlagen: Der Server hat mit einem Fehler geantwortet.",
+      "ja": "サインインできませんでした。サーバーがエラーを返しました。",
+      "ko": "로그인하지 못했어요. 서버가 오류로 응답했어요.",
+      "ru": "Не удалось войти: сервер ответил ошибкой."
+    },
+    "Signing in failed: the server accepted the sign-in but sent back no session.": {
+      "zh": "登录失败：服务器接受了登录，但没有返回会话。",
+      "zh-Hant": "登入失敗：伺服器接受了登入，但沒有傳回工作階段。",
+      "es": "No se pudo iniciar sesión: el servidor aceptó el inicio de sesión, pero no devolvió ninguna sesión.",
+      "pt": "O login falhou: o servidor aceitou o login, mas não devolveu nenhuma sessão.",
+      "fr": "La connexion a échoué : le serveur a accepté la connexion mais n’a renvoyé aucune session.",
+      "de": "Anmeldung fehlgeschlagen: Der Server hat die Anmeldung akzeptiert, aber keine Sitzung zurückgesendet.",
+      "ja": "サインインできませんでした。サーバーはサインインを受け付けましたが、セッションを返しませんでした。",
+      "ko": "로그인하지 못했어요. 서버가 로그인을 받아들였지만 세션을 보내 주지 않았어요.",
+      "ru": "Не удалось войти: сервер принял вход, но не вернул сеанс."
+    },
+    "This source has no credentials: fill in a username and password, or an API key and user ID.": {
+      "zh": "此片源没有登录信息：请填写用户名和密码，或 API 密钥和用户 ID。",
+      "zh-Hant": "此來源沒有登入資料：請填寫使用者名稱和密碼，或 API 金鑰和使用者 ID。",
+      "es": "Esta fuente no tiene credenciales: rellena un usuario y una contraseña, o una clave de API y un ID de usuario.",
+      "pt": "Esta fonte não tem credenciais: preencha um usuário e uma senha, ou uma chave de API e um ID de usuário.",
+      "fr": "Cette source n’a pas d’identifiants : renseignez un identifiant et un mot de passe, ou une clé d’API et un ID utilisateur.",
+      "de": "Diese Quelle hat keine Zugangsdaten: Geben Sie einen Benutzernamen und ein Passwort ein oder einen API-Schlüssel und eine Benutzer-ID.",
+      "ja": "このソースにはサインイン情報がありません。ユーザー名とパスワード、または API キーとユーザー ID を入力してください。",
+      "ko": "이 소스에 로그인 정보가 없어요. 사용자 이름과 비밀번호, 또는 API 키와 사용자 ID를 입력하세요.",
+      "ru": "У этого источника нет данных для входа: укажите имя пользователя и пароль или ключ API и ID пользователя."
+    },
+    "This source has an API key but no user ID: fill that in, or use a username and password instead.": {
+      "zh": "此片源有 API 密钥但没有用户 ID：请填写用户 ID，或改用用户名和密码。",
+      "zh-Hant": "此來源有 API 金鑰但沒有使用者 ID：請填寫使用者 ID，或改用使用者名稱和密碼。",
+      "es": "Esta fuente tiene una clave de API, pero no un ID de usuario: rellénalo, o usa un usuario y una contraseña.",
+      "pt": "Esta fonte tem uma chave de API, mas não tem ID de usuário: preencha o ID, ou use um usuário e uma senha.",
+      "fr": "Cette source a une clé d’API mais pas d’ID utilisateur : renseignez-le, ou utilisez plutôt un identifiant et un mot de passe.",
+      "de": "Diese Quelle hat einen API-Schlüssel, aber keine Benutzer-ID: Geben Sie sie ein oder verwenden Sie stattdessen Benutzername und Passwort.",
+      "ja": "このソースには API キーはありますが、ユーザー ID がありません。ユーザー ID を入力するか、代わりにユーザー名とパスワードを使ってください。",
+      "ko": "이 소스에 API 키는 있지만 사용자 ID가 없어요. 사용자 ID를 입력하거나 대신 사용자 이름과 비밀번호를 사용하세요.",
+      "ru": "У этого источника есть ключ API, но нет ID пользователя: укажите его или используйте вместо этого имя пользователя и пароль."
+    },
+    "Check the API key and user ID by editing the source in Settings.": {
+      "zh": "请在设置中编辑此片源，检查 API 密钥和用户 ID。",
+      "zh-Hant": "請在設定中編輯此來源，檢查 API 金鑰和使用者 ID。",
+      "es": "Revisa la clave de API y el ID de usuario editando la fuente en Ajustes.",
+      "pt": "Confira a chave de API e o ID de usuário editando a fonte em Ajustes.",
+      "fr": "Vérifiez la clé d’API et l’ID utilisateur en modifiant la source dans les réglages.",
+      "de": "Prüfen Sie API-Schlüssel und Benutzer-ID, indem Sie die Quelle in den Einstellungen bearbeiten.",
+      "ja": "設定でソースを編集し、API キーとユーザー ID を確認してください。",
+      "ko": "설정에서 소스를 편집해 API 키와 사용자 ID를 확인하세요.",
+      "ru": "Проверьте ключ API и ID пользователя, изменив источник в настройках."
+    },
+    "Check the username and password by editing the source in Settings.": {
+      "zh": "请在设置中编辑此片源，检查用户名和密码。",
+      "zh-Hant": "請在設定中編輯此來源，檢查使用者名稱和密碼。",
+      "es": "Revisa el usuario y la contraseña editando la fuente en Ajustes.",
+      "pt": "Confira o usuário e a senha editando a fonte em Ajustes.",
+      "fr": "Vérifiez l’identifiant et le mot de passe en modifiant la source dans les réglages.",
+      "de": "Prüfen Sie Benutzername und Passwort, indem Sie die Quelle in den Einstellungen bearbeiten.",
+      "ja": "設定でソースを編集し、ユーザー名とパスワードを確認してください。",
+      "ko": "설정에서 소스를 편집해 사용자 이름과 비밀번호를 확인하세요.",
+      "ru": "Проверьте имя пользователя и пароль, изменив источник в настройках."
+    },
+    "Check this account's permissions on the server.": {
+      "zh": "请在服务器上检查此账户的权限。",
+      "zh-Hant": "請在伺服器上檢查此帳號的權限。",
+      "es": "Revisa los permisos de esta cuenta en el servidor.",
+      "pt": "Confira as permissões desta conta no servidor.",
+      "fr": "Vérifiez les autorisations de ce compte sur le serveur.",
+      "de": "Prüfen Sie die Berechtigungen dieses Kontos auf dem Server.",
+      "ja": "サーバーでこのアカウントの権限を確認してください。",
+      "ko": "서버에서 이 계정의 권한을 확인하세요.",
+      "ru": "Проверьте права этой учётной записи на сервере."
+    }
+  }
 }
 */
 // A Jellyfin media server (https://jellyfin.org), talked to through its own REST API.

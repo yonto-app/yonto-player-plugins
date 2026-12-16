@@ -21,7 +21,7 @@ The `xptv-js` type's schema is `contracts/yonto-types/xptv-js.schema.json`.
 
 An `ext` that is not http(s) is `misconfigured`, and nothing is fetched.
 Nothing here knows the catalog's name, and nothing needs to: the app's headline names the source, and a source is one catalog, so each sentence names the part that failed (*this source's program* / *website*) rather than the catalog.
-The labels and sentences are English in every language, as MacCMS's are: a manifest carries one language.
+The labels and sentences are written in English, as MacCMS's are, and the manifest's `translations` gives each in every language the apps speak, so each is one fixed literal: *This title has nothing to play.*, not a sentence naming the title.
 Names that sit among a catalog's own Chinese ones stay Chinese: the 网盘 and 线路 lines, and 未命名 for a title with no name.
 
 ## What it answers

@@ -1085,7 +1085,7 @@ test('a call that ran out of time is not the site being down', async () => {
 
   const error = await refusal(engine, 'getMediaDetail', [item.id]);
 
-  assert.equal(error.message, '"庆余年" has nothing to play.');
+  assert.equal(error.message, 'This title has nothing to play.');
   assert.ok(!host.requests.some((request) => request.url.endsWith('/second')));
 });
 
@@ -1191,7 +1191,7 @@ test('a request the host refused is not the site being down', async () => {
   const error = await refusal(engine, 'getMediaDetail', [item.id]);
 
   assert.ok(host.logs.some((entry) => entry.message.endsWith('refused HOST_NOT_ALLOWED')), JSON.stringify(host.logs));
-  assert.equal(error.message, '"庆余年" has nothing to play.');
+  assert.equal(error.message, 'This title has nothing to play.');
 });
 
 test('a fallback mirror that answers with nothing is nothing found, not the first mirror being down', async () => {
@@ -1201,7 +1201,7 @@ test('a fallback mirror that answers with nothing is nothing found, not the firs
   return jsonify({ list: [] })`;
   const { engine, id } = await mediaIdOver(site, tracks);
 
-  assert.equal((await refusal(engine, 'getMediaDetail', [id])).message, '"庆余年" has nothing to play.');
+  assert.equal((await refusal(engine, 'getMediaDetail', [id])).message, 'This title has nothing to play.');
 });
 
 test("getConfig's fetches are setup, and a site that failed there is not why a title has nothing", async () => {
@@ -1216,7 +1216,7 @@ test("getConfig's fetches are setup, and a site that failed there is not why a t
   const error = await refusal(engine, 'getMediaDetail', [id]);
 
   assert.ok(transport.calls.some((url) => url.endsWith('/setup')));
-  assert.equal(error.message, '"庆余年" has nothing to play.');
+  assert.equal(error.message, 'This title has nothing to play.');
 });
 
 test('a search whose page came back 5xx says the site is down rather than finding nothing', async () => {
@@ -1274,7 +1274,7 @@ test('a stream the catalog could not resolve while the site answers 5xx says the
 
 test('a site that is up keeps the sentences that were right: no tracks, no results, broken program', async () => {
   const { engine, id } = await mediaIdOver(EMPTY_PAGE, `${SCRAPE}\n  return jsonify({ list: [] })`);
-  assert.equal((await refusal(engine, 'getMediaDetail', [id])).message, '"庆余年" has nothing to play.');
+  assert.equal((await refusal(engine, 'getMediaDetail', [id])).message, 'This title has nothing to play.');
 
   const searching = engineOver(catalogSource({ search: `${SCRAPE}\n  return jsonify({ list: [] })` }), { site: EMPTY_PAGE });
   assert.deepEqual(await searching.engine.call('search', ['画皮']), []);
@@ -1290,7 +1290,7 @@ test('a 4xx is not the site being down: a title the site does not have keeps its
   const notThere = () => ({ status: 404, headers: {}, bodyBase64: b64('not found') });
   const { engine, id } = await mediaIdOver(notThere, `${SCRAPE}\n  return jsonify({ list: [] })`);
 
-  assert.equal((await refusal(engine, 'getMediaDetail', [id])).message, '"庆余年" has nothing to play.');
+  assert.equal((await refusal(engine, 'getMediaDetail', [id])).message, 'This title has nothing to play.');
 });
 
 test('a 5xx in one call does not follow the catalog into the next', async () => {
@@ -1301,7 +1301,7 @@ test('a 5xx in one call does not follow the catalog into the next', async () => 
 
   down = false;
 
-  assert.equal((await refusal(engine, 'getMediaDetail', [id])).message, '"庆余年" has nothing to play.');
+  assert.equal((await refusal(engine, 'getMediaDetail', [id])).message, 'This title has nothing to play.');
 });
 
 test('a check asked for after the site failed is still a check, not the site being down', async () => {

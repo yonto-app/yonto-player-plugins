@@ -67,7 +67,8 @@ So a `serverUrl` that stopped being `url`-typed would leave every Jellyfin profi
 
 ## An address with no port
 
-A bare `192.168.1.20` is saved as `http://192.168.1.20` (`SourceUrl.normalize`), which is port 80, where a Jellyfin seldom is, and the viewer was told to check their network.
+A bare `192.168.1.20` was saved as `http://192.168.1.20`, which is port 80, where a Jellyfin seldom is, and the viewer was told to check their network.
+The manifest's `defaultPort` now has the form save it as `http://192.168.1.20:8096`, but an `http://` typed with no port, a source saved before that, and an older app still save it without one; a name typed bare is saved as `https://name`, which this fallback leaves alone.
 So an `http://` address with no port is tried as typed and on Jellyfin's own port, 8096, path kept, the way the server's own apps do: both are asked `GET /System/Info/Public` (no sign-in needed) at once, and the first in that order to answer with a JSON object carrying a string `Id` is used, so a router's page or another service on port 80 is passed over.
 That is `reach()`, awaited before the login and before every `get()`; `url()` builds on `base()`, so images and streams carry the address that answered.
 The answer is kept in `yonto.store` under `address` with the address typed beside it, so later calls and runtimes do not look again, and a `REQUEST_FAILED` forgets it so the next call does (`send()`).

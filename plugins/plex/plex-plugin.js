@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "plex",
   "name": "Plex",
-  "version": "1.17.0",
+  "version": "1.19.0",
   "contractVersion": 23,
   "description": "The Plex servers shared with you, once you log in with a code, or your own server at an address you type.",
   "probeQuery": "bunny",
@@ -16,7 +16,10 @@
     {
       "id": "serverUrl",
       "label": "Your own server's URL (leave empty to log in instead)",
-      "type": "url"
+      "type": "url",
+      "placeholder": "http://192.168.1.20:32400",
+      "defaultPort": 32400,
+      "stripFrom": ["web"]
     },
     {
       "id": "token",
@@ -24,7 +27,207 @@
       "type": "secret"
     }
   ],
-  "capabilities": [{ "type": "linkLogin", "service": "plex.tv" }]
+  "capabilities": [{ "type": "linkLogin", "service": "plex.tv" }],
+  "translations": {
+    "Your own server's URL (leave empty to log in instead)": {
+      "zh": "您自己的服务器地址（留空则改为登录）",
+      "zh-Hant": "您自己的伺服器位址（留空則改為登入）",
+      "es": "URL de tu propio servidor (déjala vacía para iniciar sesión)",
+      "pt": "URL do seu próprio servidor (deixe vazio para entrar com login)",
+      "fr": "URL de votre propre serveur (laissez vide pour vous connecter à la place)",
+      "de": "URL Ihres eigenen Servers (leer lassen, um sich stattdessen anzumelden)",
+      "ja": "自分のサーバーの URL（空欄にするとログインします）",
+      "ko": "내 서버의 URL(비워 두면 대신 로그인)",
+      "ru": "URL вашего собственного сервера (оставьте пустым, чтобы вместо этого войти)"
+    },
+    "Plex token, only if your server asks (usually your whole Plex account's token)": {
+      "zh": "Plex 令牌，仅在服务器要求时填写（通常是您整个 Plex 账户的令牌）",
+      "zh-Hant": "Plex 權杖，僅在伺服器要求時填寫（通常是您整個 Plex 帳號的權杖）",
+      "es": "Token de Plex, solo si tu servidor lo pide (normalmente el token de toda tu cuenta de Plex)",
+      "pt": "Token do Plex, só se o seu servidor pedir (normalmente o token da sua conta Plex inteira)",
+      "fr": "Jeton Plex, seulement si votre serveur le demande (en général le jeton de tout votre compte Plex)",
+      "de": "Plex-Token, nur falls Ihr Server danach fragt (meist das Token Ihres gesamten Plex-Kontos)",
+      "ja": "Plex トークン（サーバーが求める場合のみ。通常は Plex アカウント全体のトークン）",
+      "ko": "Plex 토큰, 서버가 요구할 때만(보통 Plex 계정 전체의 토큰)",
+      "ru": "Токен Plex, только если сервер его просит (обычно токен всей вашей учётной записи Plex)"
+    },
+    "The server answered with an error.": {
+      "zh": "服务器返回了错误。",
+      "zh-Hant": "伺服器回應了錯誤。",
+      "es": "El servidor respondió con un error.",
+      "pt": "O servidor respondeu com um erro.",
+      "fr": "Le serveur a répondu par une erreur.",
+      "de": "Der Server hat mit einem Fehler geantwortet.",
+      "ja": "サーバーがエラーを返しました。",
+      "ko": "서버가 오류로 응답했어요.",
+      "ru": "Сервер ответил ошибкой."
+    },
+    "The server did not answer. Check it is running and on this network.": {
+      "zh": "服务器没有响应。请确认它正在运行，并且位于此网络中。",
+      "zh-Hant": "伺服器沒有回應。請確認它正在執行，且位於此網路中。",
+      "es": "El servidor no respondió. Comprueba que esté en marcha y en esta red.",
+      "pt": "O servidor não respondeu. Verifique se ele está ligado e nesta rede.",
+      "fr": "Le serveur n’a pas répondu. Vérifiez qu’il est allumé et sur ce réseau.",
+      "de": "Der Server hat nicht geantwortet. Prüfen Sie, ob er läuft und sich in diesem Netzwerk befindet.",
+      "ja": "サーバーから応答がありませんでした。サーバーが起動していて、このネットワーク上にあることを確認してください。",
+      "ko": "서버가 응답하지 않았어요. 서버가 실행 중이고 이 네트워크에 있는지 확인하세요.",
+      "ru": "Сервер не ответил. Проверьте, что он запущен и находится в этой сети."
+    },
+    "None of the server's addresses answered.": {
+      "zh": "服务器的所有地址均无响应。",
+      "zh-Hant": "伺服器的所有位址都沒有回應。",
+      "es": "Ninguna de las direcciones del servidor respondió.",
+      "pt": "Nenhum dos endereços do servidor respondeu.",
+      "fr": "Aucune des adresses du serveur n’a répondu.",
+      "de": "Keine der Adressen des Servers hat geantwortet.",
+      "ja": "サーバーのどのアドレスからも応答がありませんでした。",
+      "ko": "서버의 어떤 주소도 응답하지 않았어요.",
+      "ru": "Ни один из адресов сервера не ответил."
+    },
+    "The server sent this request somewhere it may not go.": {
+      "zh": "服务器将此请求转到了不允许访问的地址。",
+      "zh-Hant": "伺服器將此請求轉向不允許存取的位址。",
+      "es": "El servidor envió esta solicitud a un sitio al que no puede ir.",
+      "pt": "O servidor enviou esta solicitação para um lugar aonde ela não pode ir.",
+      "fr": "Le serveur a envoyé cette requête là où elle n’a pas le droit d’aller.",
+      "de": "Der Server hat diese Anfrage an ein Ziel geschickt, das sie nicht erreichen darf.",
+      "ja": "サーバーがこのリクエストを、アクセスが許可されていない場所に送りました。",
+      "ko": "서버가 이 요청을 허용되지 않은 곳으로 보냈어요.",
+      "ru": "Сервер направил этот запрос туда, куда ему нельзя."
+    },
+    "The server URL cannot be used. Check it by editing the source in Settings.": {
+      "zh": "服务器地址无法使用。请在设置中编辑此片源进行检查。",
+      "zh-Hant": "伺服器位址無法使用。請在設定中編輯此來源進行檢查。",
+      "es": "La URL del servidor no se puede usar. Revísala editando la fuente en Ajustes.",
+      "pt": "A URL do servidor não pode ser usada. Confira editando a fonte em Ajustes.",
+      "fr": "L’URL du serveur est inutilisable. Vérifiez-la en modifiant la source dans les réglages.",
+      "de": "Die Server-URL kann nicht verwendet werden. Prüfen Sie sie, indem Sie die Quelle in den Einstellungen bearbeiten.",
+      "ja": "サーバーの URL は使用できません。設定でソースを編集して確認してください。",
+      "ko": "서버 URL을 사용할 수 없어요. 설정에서 소스를 편집해 확인하세요.",
+      "ru": "URL сервера нельзя использовать. Проверьте его, изменив источник в настройках."
+    },
+    "The server redirected too far. Check the server URL by editing the source in Settings.": {
+      "zh": "服务器重定向次数过多。请在设置中编辑此片源，检查服务器地址。",
+      "zh-Hant": "伺服器重新導向次數過多。請在設定中編輯此來源，檢查伺服器位址。",
+      "es": "El servidor redirigió demasiadas veces. Revisa la URL del servidor editando la fuente en Ajustes.",
+      "pt": "O servidor redirecionou vezes demais. Confira a URL do servidor editando a fonte em Ajustes.",
+      "fr": "Le serveur a redirigé trop loin. Vérifiez l’URL du serveur en modifiant la source dans les réglages.",
+      "de": "Der Server hat zu oft weitergeleitet. Prüfen Sie die Server-URL, indem Sie die Quelle in den Einstellungen bearbeiten.",
+      "ja": "サーバーのリダイレクトが多すぎます。設定でソースを編集し、サーバーの URL を確認してください。",
+      "ko": "서버가 리디렉션을 너무 많이 했어요. 설정에서 소스를 편집해 서버 URL을 확인하세요.",
+      "ru": "Сервер слишком много раз перенаправил запрос. Проверьте URL сервера, изменив источник в настройках."
+    },
+    "The server answered with something that is not a Plex library.": {
+      "zh": "服务器返回的内容不是 Plex 媒体库。",
+      "zh-Hant": "伺服器回應的內容不是 Plex 媒體庫。",
+      "es": "El servidor respondió con algo que no es una biblioteca de Plex.",
+      "pt": "O servidor respondeu com algo que não é uma biblioteca do Plex.",
+      "fr": "Le serveur a répondu par autre chose qu’une bibliothèque Plex.",
+      "de": "Der Server hat mit etwas geantwortet, das keine Plex-Mediathek ist.",
+      "ja": "サーバーから返された内容は Plex ライブラリではありません。",
+      "ko": "서버가 Plex 라이브러리가 아닌 내용으로 응답했어요.",
+      "ru": "Сервер ответил не медиатекой Plex."
+    },
+    "This search cannot be sent. Try different words.": {
+      "zh": "无法发送此搜索，请换个关键词试试。",
+      "zh-Hant": "無法送出此搜尋，請換個關鍵字試試。",
+      "es": "Esta búsqueda no se puede enviar. Prueba con otras palabras.",
+      "pt": "Não foi possível enviar esta busca. Tente outras palavras.",
+      "fr": "Impossible d’envoyer cette recherche. Essayez d’autres mots.",
+      "de": "Diese Suche kann nicht gesendet werden. Versuchen Sie andere Wörter.",
+      "ja": "この検索は送信できません。別の言葉でお試しください。",
+      "ko": "이 검색어로는 검색할 수 없어요. 다른 단어로 검색해 보세요.",
+      "ru": "Этот поисковый запрос нельзя отправить. Попробуйте другие слова."
+    },
+    "The server refused the token. Check it by editing the source in Settings.": {
+      "zh": "服务器拒绝了令牌。请在设置中编辑此片源进行检查。",
+      "zh-Hant": "伺服器拒絕了權杖。請在設定中編輯此來源進行檢查。",
+      "es": "El servidor rechazó el token. Revísalo editando la fuente en Ajustes.",
+      "pt": "O servidor recusou o token. Confira editando a fonte em Ajustes.",
+      "fr": "Le serveur a refusé le jeton. Vérifiez-le en modifiant la source dans les réglages.",
+      "de": "Der Server hat das Token abgelehnt. Prüfen Sie es, indem Sie die Quelle in den Einstellungen bearbeiten.",
+      "ja": "サーバーがトークンを拒否しました。設定でソースを編集して確認してください。",
+      "ko": "서버가 토큰을 거부했어요. 설정에서 소스를 편집해 확인하세요.",
+      "ru": "Сервер отклонил токен. Проверьте его, изменив источник в настройках."
+    },
+    "The server asks for a Plex token. Add one by editing the source in Settings.": {
+      "zh": "服务器要求提供 Plex 令牌。请在设置中编辑此片源，添加令牌。",
+      "zh-Hant": "伺服器要求提供 Plex 權杖。請在設定中編輯此來源，新增權杖。",
+      "es": "El servidor pide un token de Plex. Añade uno editando la fuente en Ajustes.",
+      "pt": "O servidor pede um token do Plex. Adicione um editando a fonte em Ajustes.",
+      "fr": "Le serveur demande un jeton Plex. Ajoutez-en un en modifiant la source dans les réglages.",
+      "de": "Der Server verlangt ein Plex-Token. Fügen Sie eines hinzu, indem Sie die Quelle in den Einstellungen bearbeiten.",
+      "ja": "サーバーが Plex トークンを求めています。設定でソースを編集して追加してください。",
+      "ko": "서버가 Plex 토큰을 요구해요. 설정에서 소스를 편집해 추가하세요.",
+      "ru": "Сервер запрашивает токен Plex. Добавьте его, изменив источник в настройках."
+    },
+    "The server refused this login. Try again in a minute.": {
+      "zh": "服务器拒绝了此次登录，请一分钟后重试。",
+      "zh-Hant": "伺服器拒絕了此次登入，請一分鐘後再試。",
+      "es": "El servidor rechazó este inicio de sesión. Vuelve a intentarlo en un minuto.",
+      "pt": "O servidor recusou este login. Tente de novo em um minuto.",
+      "fr": "Le serveur a refusé cette connexion. Réessayez dans une minute.",
+      "de": "Der Server hat diese Anmeldung abgelehnt. Versuchen Sie es in einer Minute erneut.",
+      "ja": "サーバーがこのログインを拒否しました。1 分ほどしてからもう一度お試しください。",
+      "ko": "서버가 이 로그인을 거부했어요. 1분 뒤에 다시 시도하세요.",
+      "ru": "Сервер отклонил этот вход. Повторите попытку через минуту."
+    },
+    "Log in to Plex, or type your own server's address, by editing the source in Settings.": {
+      "zh": "请在设置中编辑此片源，登录 Plex，或填写您自己的服务器地址。",
+      "zh-Hant": "請在設定中編輯此來源，登入 Plex，或輸入您自己的伺服器位址。",
+      "es": "Inicia sesión en Plex, o escribe la dirección de tu propio servidor, editando la fuente en Ajustes.",
+      "pt": "Entre no Plex, ou digite o endereço do seu próprio servidor, editando a fonte em Ajustes.",
+      "fr": "Connectez-vous à Plex, ou saisissez l’adresse de votre propre serveur, en modifiant la source dans les réglages.",
+      "de": "Melden Sie sich bei Plex an oder geben Sie die Adresse Ihres eigenen Servers ein, indem Sie die Quelle in den Einstellungen bearbeiten.",
+      "ja": "設定でソースを編集し、Plex にログインするか、自分のサーバーの URL を入力してください。",
+      "ko": "설정에서 소스를 편집해 Plex에 로그인하거나 내 서버의 주소를 입력하세요.",
+      "ru": "Войдите в Plex или введите адрес своего сервера, изменив источник в настройках."
+    },
+    "The list of your Plex servers could not be read.": {
+      "zh": "无法读取您的 Plex 服务器列表。",
+      "zh-Hant": "無法讀取您的 Plex 伺服器清單。",
+      "es": "No se pudo leer la lista de tus servidores de Plex.",
+      "pt": "Não foi possível ler a lista dos seus servidores Plex.",
+      "fr": "Impossible de lire la liste de vos serveurs Plex.",
+      "de": "Die Liste Ihrer Plex-Server konnte nicht gelesen werden.",
+      "ja": "Plex サーバーの一覧を読み込めませんでした。",
+      "ko": "내 Plex 서버 목록을 읽을 수 없었어요.",
+      "ru": "Не удалось прочитать список ваших серверов Plex."
+    },
+    "No Plex server is shared with this account. For your own server, add its address and token by editing the source in Settings.": {
+      "zh": "没有与此账户共享的 Plex 服务器。如果是您自己的服务器，请在设置中编辑此片源，添加其地址和令牌。",
+      "zh-Hant": "沒有與此帳號共用的 Plex 伺服器。若是您自己的伺服器，請在設定中編輯此來源，新增其位址和權杖。",
+      "es": "No hay ningún servidor de Plex compartido con esta cuenta. Para tu propio servidor, añade su dirección y su token editando la fuente en Ajustes.",
+      "pt": "Nenhum servidor Plex está compartilhado com esta conta. Para o seu próprio servidor, adicione o endereço e o token dele editando a fonte em Ajustes.",
+      "fr": "Aucun serveur Plex n’est partagé avec ce compte. Pour votre propre serveur, ajoutez son adresse et son jeton en modifiant la source dans les réglages.",
+      "de": "Mit diesem Konto ist kein Plex-Server geteilt. Für Ihren eigenen Server fügen Sie dessen Adresse und Token hinzu, indem Sie die Quelle in den Einstellungen bearbeiten.",
+      "ja": "このアカウントと共有されている Plex サーバーはありません。自分のサーバーの場合は、設定でソースを編集し、URL とトークンを追加してください。",
+      "ko": "이 계정과 공유된 Plex 서버가 없어요. 내 서버라면 설정에서 소스를 편집해 서버 주소와 토큰을 추가하세요.",
+      "ru": "С этой учётной записью не поделились ни одним сервером Plex. Для своего сервера добавьте его адрес и токен, изменив источник в настройках."
+    },
+    "The server did not take the update.": {
+      "zh": "服务器没有接受此更新。",
+      "zh-Hant": "伺服器沒有接受此更新。",
+      "es": "El servidor no aceptó la actualización.",
+      "pt": "O servidor não aceitou a atualização.",
+      "fr": "Le serveur n’a pas accepté la mise à jour.",
+      "de": "Der Server hat die Aktualisierung nicht übernommen.",
+      "ja": "サーバーが更新を受け付けませんでした。",
+      "ko": "서버가 업데이트를 받아들이지 않았어요.",
+      "ru": "Сервер не принял обновление."
+    },
+    "The server has no playable file for this title.": {
+      "zh": "服务器上没有此影片可播放的文件。",
+      "zh-Hant": "伺服器上沒有此影片可播放的檔案。",
+      "es": "El servidor no tiene ningún archivo reproducible para este título.",
+      "pt": "O servidor não tem nenhum arquivo reproduzível para este título.",
+      "fr": "Le serveur n’a aucun fichier lisible pour ce titre.",
+      "de": "Der Server hat keine abspielbare Datei für diesen Titel.",
+      "ja": "サーバーにはこの作品の再生できるファイルがありません。",
+      "ko": "서버에 이 작품의 재생할 수 있는 파일이 없어요.",
+      "ru": "На сервере нет файла, который можно воспроизвести для этого названия."
+    }
+  }
 }
 */
 // Plex Media Servers (https://developer.plex.tv/pms/), read through their documented API, each

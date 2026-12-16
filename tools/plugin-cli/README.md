@@ -107,6 +107,8 @@ A `*.` entry is judged by what it can match rather than by what its suffix parse
   `lint` refuses a short id with no schema there, `plugin`, and a handler that exports `getSubSources`, declares `catalogsAreRemote` or says `provides: "source"`.
   It also refuses a `configSchema` missing a claimed type's required property, declaring a property as another field type than its `x-yonto-field`, or leaving a `const` out of a `choice`'s options.
   Somebody else's reverse-DNS type is not checked, because nothing here describes it.
+- **`translations`** is held to what the plugin says (`src/translations.js`): `lint` refuses a key that is no `configSchema` label, placeholder or option label and no string literal in the code (in any of its quotes, comments not counted), which is what editing a sentence leaves behind.
+  The header is not counted, since every key is spelled there.
 - **`linkLogin`** is held to `contracts/link-logins.json` (`src/link-login.js`, and `LinkLogins.kt` on a television, both walked through `conformance/link-login/manifests.json`).
   `lint` refuses a service no host knows, an `allowedHosts` admitting any host the service's account lives on, exactly or through a `*.` entry, one declared twice, and one beside `hostsFromConfig`, `runsFetchedCode`, `handles`, a `cookieLogin` or a `browserCheck`.
   It refuses a call to `yonto.session` from a plugin with no `linkLogin`.

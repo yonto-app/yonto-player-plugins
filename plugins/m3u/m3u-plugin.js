@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "m3u",
   "name": "M3U playlist",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "contractVersion": 29,
   "description": "Plays the channels and videos of an M3U or M3U8 playlist, grouped the way the playlist groups them. You supply the address; Yonto Player includes no playlist.",
   "probeQuery": "news",
@@ -18,7 +18,152 @@
       "placeholder": "https://example.com/playlist.m3u"
     }
   ],
-  "capabilities": []
+  "capabilities": [],
+  "translations": {
+    "Playlist address": {
+      "zh": "播放列表地址",
+      "zh-Hant": "播放清單位址",
+      "es": "Dirección de la lista",
+      "pt": "Endereço da playlist",
+      "fr": "Adresse de la playlist",
+      "de": "Playlist-Adresse",
+      "ja": "プレイリストのアドレス",
+      "ko": "재생목록 주소",
+      "ru": "Адрес плейлиста"
+    },
+    "The playlist address must start with http:// or https://.": {
+      "zh": "播放列表地址必须以 http:// 或 https:// 开头。",
+      "zh-Hant": "播放清單位址必須以 http:// 或 https:// 開頭。",
+      "es": "La dirección de la lista debe empezar por http:// o https://.",
+      "pt": "O endereço da playlist precisa começar com http:// ou https://.",
+      "fr": "L’adresse de la playlist doit commencer par http:// ou https://.",
+      "de": "Die Playlist-Adresse muss mit http:// oder https:// beginnen.",
+      "ja": "プレイリストのアドレスは http:// または https:// で始まる必要があります。",
+      "ko": "재생목록 주소는 http:// 또는 https://로 시작해야 해요.",
+      "ru": "Адрес плейлиста должен начинаться с http:// или https://."
+    },
+    "The playlist address can't be used. Check it.": {
+      "zh": "播放列表地址无法使用，请检查。",
+      "zh-Hant": "播放清單位址無法使用，請檢查。",
+      "es": "La dirección de la lista no se puede usar. Revísala.",
+      "pt": "O endereço da playlist não pode ser usado. Confira.",
+      "fr": "L’adresse de la playlist est inutilisable. Vérifiez-la.",
+      "de": "Die Playlist-Adresse kann nicht verwendet werden. Prüfen Sie sie.",
+      "ja": "プレイリストのアドレスは使用できません。確認してください。",
+      "ko": "재생목록 주소를 사용할 수 없어요. 주소를 확인하세요.",
+      "ru": "Адрес плейлиста нельзя использовать. Проверьте его."
+    },
+    "Can't reach this playlist right now. Try again later.": {
+      "zh": "暂时无法连接此播放列表，请稍后重试。",
+      "zh-Hant": "目前無法連線至此播放清單，請稍後再試。",
+      "es": "No se puede acceder a esta lista ahora mismo. Vuelve a intentarlo más tarde.",
+      "pt": "Não foi possível acessar esta playlist agora. Tente de novo mais tarde.",
+      "fr": "Impossible de joindre cette playlist pour le moment. Réessayez plus tard.",
+      "de": "Diese Playlist ist gerade nicht erreichbar. Versuchen Sie es später erneut.",
+      "ja": "現在このプレイリストに接続できません。しばらくしてからもう一度お試しください。",
+      "ko": "지금은 이 재생목록에 연결할 수 없어요. 나중에 다시 시도하세요.",
+      "ru": "Сейчас не удаётся связаться с этим плейлистом. Повторите попытку позже."
+    },
+    "This playlist refused access. Check its address.": {
+      "zh": "此播放列表拒绝了访问，请检查其地址。",
+      "zh-Hant": "此播放清單拒絕了存取，請檢查其位址。",
+      "es": "Esta lista denegó el acceso. Revisa su dirección.",
+      "pt": "Esta playlist recusou o acesso. Confira o endereço dela.",
+      "fr": "Cette playlist a refusé l’accès. Vérifiez son adresse.",
+      "de": "Diese Playlist hat den Zugriff verweigert. Prüfen Sie ihre Adresse.",
+      "ja": "このプレイリストがアクセスを拒否しました。アドレスを確認してください。",
+      "ko": "이 재생목록이 접근을 거부했어요. 주소를 확인하세요.",
+      "ru": "Этот плейлист отказал в доступе. Проверьте его адрес."
+    },
+    "There's no playlist at this address. Check the playlist address.": {
+      "zh": "此地址下没有播放列表，请检查播放列表地址。",
+      "zh-Hant": "此位址下沒有播放清單，請檢查播放清單位址。",
+      "es": "No hay ninguna lista en esta dirección. Revisa la dirección de la lista.",
+      "pt": "Não há nenhuma playlist neste endereço. Confira o endereço da playlist.",
+      "fr": "Il n’y a pas de playlist à cette adresse. Vérifiez l’adresse de la playlist.",
+      "de": "Unter dieser Adresse gibt es keine Playlist. Prüfen Sie die Playlist-Adresse.",
+      "ja": "このアドレスにはプレイリストがありません。プレイリストのアドレスを確認してください。",
+      "ko": "이 주소에 재생목록이 없어요. 재생목록 주소를 확인하세요.",
+      "ru": "По этому адресу нет плейлиста. Проверьте адрес плейлиста."
+    },
+    "This playlist points at an address Yonto Player won't connect to. Check its address.": {
+      "zh": "此播放列表指向杨桃播放器不会连接的地址，请检查其地址。",
+      "zh-Hant": "此播放清單指向楊桃播放器不會連線的位址，請檢查其位址。",
+      "es": "Esta lista apunta a una dirección a la que Yonto Player no se conecta. Revisa su dirección.",
+      "pt": "Esta playlist aponta para um endereço ao qual o Yonto Player não se conecta. Confira o endereço dela.",
+      "fr": "Cette playlist pointe vers une adresse à laquelle Yonto Player ne se connecte pas. Vérifiez son adresse.",
+      "de": "Diese Playlist verweist auf eine Adresse, zu der Yonto Player keine Verbindung herstellt. Prüfen Sie ihre Adresse.",
+      "ja": "このプレイリストは、Yonto Player が接続しないアドレスを指しています。アドレスを確認してください。",
+      "ko": "이 재생목록은 Yonto Player가 연결하지 않는 주소를 가리켜요. 주소를 확인하세요.",
+      "ru": "Этот плейлист указывает на адрес, к которому Yonto Player не подключается. Проверьте его адрес."
+    },
+    "This playlist's redirects lead nowhere. Check its address.": {
+      "zh": "此播放列表的重定向无法到达目标，请检查其地址。",
+      "zh-Hant": "此播放清單的重新導向無法抵達目標，請檢查其位址。",
+      "es": "Las redirecciones de esta lista no llevan a ninguna parte. Revisa su dirección.",
+      "pt": "Os redirecionamentos desta playlist não levam a lugar nenhum. Confira o endereço dela.",
+      "fr": "Les redirections de cette playlist ne mènent nulle part. Vérifiez son adresse.",
+      "de": "Die Weiterleitungen dieser Playlist führen ins Leere. Prüfen Sie ihre Adresse.",
+      "ja": "このプレイリストのリダイレクト先にたどり着けません。アドレスを確認してください。",
+      "ko": "이 재생목록의 리디렉션이 아무 곳으로도 이어지지 않아요. 주소를 확인하세요.",
+      "ru": "Перенаправления этого плейлиста никуда не ведут. Проверьте его адрес."
+    },
+    "This address answered with something that isn't a playlist. Check the playlist address.": {
+      "zh": "此地址返回的内容不是播放列表，请检查播放列表地址。",
+      "zh-Hant": "此位址回應的內容不是播放清單，請檢查播放清單位址。",
+      "es": "Esta dirección respondió con algo que no es una lista. Revisa la dirección de la lista.",
+      "pt": "Este endereço respondeu com algo que não é uma playlist. Confira o endereço da playlist.",
+      "fr": "Cette adresse a répondu par autre chose qu’une playlist. Vérifiez l’adresse de la playlist.",
+      "de": "Diese Adresse hat mit etwas geantwortet, das keine Playlist ist. Prüfen Sie die Playlist-Adresse.",
+      "ja": "このアドレスから返された内容はプレイリストではありません。プレイリストのアドレスを確認してください。",
+      "ko": "이 주소가 재생목록이 아닌 내용으로 응답했어요. 재생목록 주소를 확인하세요.",
+      "ru": "По этому адресу ответили не плейлистом. Проверьте адрес плейлиста."
+    },
+    "This address is a single stream, not a playlist of them.": {
+      "zh": "此地址是单个视频流，而不是包含多个视频流的播放列表。",
+      "zh-Hant": "此位址是單一串流，而不是包含多個串流的播放清單。",
+      "es": "Esta dirección es una sola emisión, no una lista de ellas.",
+      "pt": "Este endereço é uma única transmissão, não uma playlist delas.",
+      "fr": "Cette adresse est un flux unique, pas une playlist de flux.",
+      "de": "Diese Adresse ist ein einzelner Stream, keine Playlist mit mehreren.",
+      "ja": "このアドレスは単一のストリームで、ストリームをまとめたプレイリストではありません。",
+      "ko": "이 주소는 재생목록이 아니라 스트림 하나예요.",
+      "ru": "Этот адрес — отдельный поток, а не плейлист с потоками."
+    },
+    "This playlist has nothing in it.": {
+      "zh": "此播放列表是空的。",
+      "zh-Hant": "此播放清單是空的。",
+      "es": "Esta lista está vacía.",
+      "pt": "Esta playlist está vazia.",
+      "fr": "Cette playlist est vide.",
+      "de": "Diese Playlist ist leer.",
+      "ja": "このプレイリストは空です。",
+      "ko": "이 재생목록에는 아무것도 없어요.",
+      "ru": "Этот плейлист пуст."
+    },
+    "This playlist is too large to read.": {
+      "zh": "此播放列表太大，无法读取。",
+      "zh-Hant": "此播放清單太大，無法讀取。",
+      "es": "Esta lista es demasiado grande para leerla.",
+      "pt": "Esta playlist é grande demais para ser lida.",
+      "fr": "Cette playlist est trop volumineuse pour être lue.",
+      "de": "Diese Playlist ist zu groß zum Lesen.",
+      "ja": "このプレイリストは大きすぎて読み込めません。",
+      "ko": "이 재생목록은 너무 커서 읽을 수 없어요.",
+      "ru": "Этот плейлист слишком большой, чтобы его прочитать."
+    },
+    "This playlist is too large to read. Add it as an Xtream Codes source, with its server, username and password.": {
+      "zh": "此播放列表太大，无法读取。请将其添加为 Xtream Codes 片源，并填写其服务器、用户名和密码。",
+      "zh-Hant": "此播放清單太大，無法讀取。請將其新增為 Xtream Codes 來源，並填寫其伺服器、使用者名稱和密碼。",
+      "es": "Esta lista es demasiado grande para leerla. Añádela como fuente Xtream Codes, con su servidor, usuario y contraseña.",
+      "pt": "Esta playlist é grande demais para ser lida. Adicione-a como fonte Xtream Codes, com o servidor, o usuário e a senha dela.",
+      "fr": "Cette playlist est trop volumineuse pour être lue. Ajoutez-la comme source Xtream Codes, avec son serveur, son identifiant et son mot de passe.",
+      "de": "Diese Playlist ist zu groß zum Lesen. Fügen Sie sie als Xtream-Codes-Quelle hinzu, mit Server, Benutzername und Passwort.",
+      "ja": "このプレイリストは大きすぎて読み込めません。サーバー、ユーザー名、パスワードを入力して、Xtream Codes のソースとして追加してください。",
+      "ko": "이 재생목록은 너무 커서 읽을 수 없어요. 서버, 사용자 이름, 비밀번호로 Xtream Codes 소스로 추가하세요.",
+      "ru": "Этот плейлист слишком большой, чтобы его прочитать. Добавьте его как источник Xtream Codes, указав сервер, имя пользователя и пароль."
+    }
+  }
 }
 */
 // One M3U playlist, which is one source: each entry is a title with one thing to play, and each
