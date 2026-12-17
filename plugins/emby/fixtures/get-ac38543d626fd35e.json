@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "https://emby.example.com/emby/Users/fixture-user-id/Items?ParentId=42&IncludeItemTypes=Movie%2CVideo%2CSeries%2CEpisode%2CSeason&Limit=0&X-Emby-Client=Yonto+Player&X-Emby-Device-Name={appPlatform}&X-Emby-Device-Id=lantern-{installId}&X-Emby-Client-Version={appVersion}",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "bodyBase64": "eyJJdGVtcyI6W10sIlRvdGFsUmVjb3JkQ291bnQiOjB9",
+    "setCookie": []
+  }
+}

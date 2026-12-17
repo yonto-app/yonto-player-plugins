@@ -1,7 +1,7 @@
 {
   "request": {
     "method": "GET",
-    "url": "https://emby.example.com/emby/Users/fixture-user-id/Items/13?Fields=MediaSources%2CChapters",
+    "url": "https://emby.example.com/emby/Users/fixture-user-id/Items/13?Fields=MediaSources%2CChapters&X-Emby-Client=Yonto+Player&X-Emby-Device-Name={appPlatform}&X-Emby-Device-Id=lantern-{installId}&X-Emby-Client-Version={appVersion}",
     "body": null
   },
   "response": {

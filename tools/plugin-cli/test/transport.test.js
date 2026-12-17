@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { createServer as createTcpServer } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createRecordTransport, fixtureName } from '../src/transport/record.js';
+import { createRecordTransport, fixtureName, keyedUrl } from '../src/transport/record.js';
 import { createReplayTransport } from '../src/transport/replay.js';
 import { createLiveTransport, unanswered } from '../src/transport/live.js';
 import { Code } from '../src/errors.js';
@@ -47,6 +47,32 @@ test('recording writes one fixture per distinct request and replay serves it wit
   const replay = createReplayTransport({ dir });
   const res = await replay.request({ method: 'GET', url: 'https://h.tv/a', headers: {} });
   assert.equal(Buffer.from(res.bodyBase64, 'base64').toString(), '<html/>');
+});
+
+// A plugin that tells its server the device's id or the app's version, as Emby's does in every address, would
+// otherwise record fixtures only the checkout and the CLI release that recorded them could replay.
+test('a fixture recorded in one checkout replays in another and after the CLI\'s version changes', async () => {
+  const dir = scratchDir('lp-fix-');
+  const recordedHere = { installId: 'a'.repeat(32), app: { name: 'Yonto Player', version: '0.1.0', platform: 'Yonto plugin CLI' } };
+  const elsewhere = { installId: 'b'.repeat(32), app: { ...recordedHere.app, version: '0.2.0' } };
+  const ask = ({ installId, app }) => ({
+    method: 'GET', headers: {},
+    url: `https://h.tv/items?Limit=1&device=${installId}&version=${app.version}&platform=${encodeURIComponent(app.platform)}`,
+  });
+
+  await createRecordTransport({ inner, dir, identity: recordedHere }).request(ask(recordedHere));
+  const res = await createReplayTransport({ dir, identity: elsewhere }).request(ask(elsewhere));
+
+  assert.equal(Buffer.from(res.bodyBase64, 'base64').toString(), '<html/>');
+  const [file] = readdirSync(dir);
+  assert.equal(JSON.parse(readFileSync(join(dir, file), 'utf8')).request.url,
+    'https://h.tv/items?Limit=1&device={installId}&version={appVersion}&platform={appPlatform}');
+});
+
+test('a fixture key leaves the app\'s version and platform alone anywhere but as a whole query value', () => {
+  const identity = { installId: 'c'.repeat(32), app: { name: 'Yonto Player', version: '1', platform: 'Test' } };
+
+  assert.equal(keyedUrl('https://h.tv/page/1/Test?n=11&q=Test+1&v=1', identity), 'https://h.tv/page/1/Test?n=11&q=Test+1&v={appVersion}');
 });
 
 test('a POST body is part of a fixture identity', async () => {

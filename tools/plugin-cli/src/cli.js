@@ -13,7 +13,7 @@ import { hostClientIdOf } from './host/session.js';
 import { FIELD_TYPE_URL, PROVIDES_SOURCE, canMatchAHost, entryFile, loadManifest, namesPrivateAddress, unanswerableFields } from './manifest.js';
 import { hostOf } from './hostname.js';
 import { Code, PluginError } from './errors.js';
-import { createHost } from './host/index.js';
+import { createHost, hostIdentityOf } from './host/index.js';
 import { createLiveTransport } from './transport/live.js';
 import { createRecordTransport } from './transport/record.js';
 import { createReplayTransport } from './transport/replay.js';
@@ -137,12 +137,12 @@ function clearancesFromEnv() {
  * is the host's own transport, whose fixtures are kept apart so a replay serves them to the host
  * and never to the plugin.
  */
-function transportFor(flags, fixturesDir, { secrets, hostOwn = false, learn } = {}) {
-  if (flags.has('--replay')) return createReplayTransport({ dir: fixturesDir });
+function transportFor(flags, fixturesDir, { secrets, hostOwn = false, learn, identity = null } = {}) {
+  if (flags.has('--replay')) return createReplayTransport({ dir: fixturesDir, identity });
   const live = createLiveTransport();
   if (!flags.has('--record')) return live;
   return createRecordTransport({
-    inner: live, dir: fixturesDir, secrets, hostOwn, learn,
+    inner: live, dir: fixturesDir, secrets, hostOwn, learn, identity,
     refused: (file, why) => {
       console.error(`✗ --record  ${file}: ${why}`);
       process.exitCode = 1;
@@ -259,7 +259,7 @@ function hostAndEngine(dir, flags) {
   const host = createHost({
     manifest,
     config,
-    transport: noticingChallenges(transportFor(flags, fixturesDir, { secrets }), challenged),
+    transport: noticingChallenges(transportFor(flags, fixturesDir, { secrets, identity: hostIdentityOf(dir, manifest) }), challenged),
     hostTransport,
     secrets,
     // What a television holds for a linkLogin: environment only, never a file.

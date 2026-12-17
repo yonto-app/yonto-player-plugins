@@ -4,12 +4,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadManifest } from '../src/manifest.js';
-import { createHost } from '../src/host/index.js';
+import { createHost, hostIdentityOf } from '../src/host/index.js';
 import { createReplayTransport } from '../src/transport/replay.js';
 import { createEngine } from '../src/engines/quickjs.js';
 import { Code } from '../src/errors.js';
 import { validateResult } from '../src/contract.js';
 import { scratchDir } from '../src/scratch-dir.js';
+import { withoutEmbyClient } from './emby-client.js';
 
 // Contract 23 on Emby. The reads replay the recorded fixtures (re-keyed for `EnableUserData`, with
 // a resume point and a played mark added by hand: see plugins/emby/AGENTS.md); the writes are scripted. Emby 4.9.3 was
@@ -25,7 +26,7 @@ function engineFor(config, transport) {
 }
 
 function replayed() {
-  return engineFor(RECORDED, createReplayTransport({ dir: join(dir, 'fixtures') }));
+  return engineFor(RECORDED, createReplayTransport({ dir: join(dir, 'fixtures'), identity: hostIdentityOf(dir, loadManifest(dir)) }));
 }
 
 function json(value, status = 200) {
@@ -36,7 +37,7 @@ function scripted(answer) {
   return {
     calls: [],
     async request(req) {
-      this.calls.push(req);
+      this.calls.push(withoutEmbyClient(req));
       return answer(req);
     },
   };

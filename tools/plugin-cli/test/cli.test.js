@@ -1117,3 +1117,15 @@ test('run prints no partial sentence for a method a television shows none for, o
     assert.doesNotMatch(stderr, /◐/, method);
   }
 });
+
+// Emby's every request carries the install id and the CLI's version, so its fixtures replay only if the CLI keys
+// the plugin's transport with what the host says about itself.
+test('doctor --replay finds fixtures whose requests carry the install id and the CLI\'s version', () => {
+  const emby = fileURLToPath(new URL('../../../plugins/emby/', import.meta.url));
+  const { YONTO_PLUGIN_CONFIG, YONTO_PLUGIN_SESSION, ...env } = process.env;
+
+  const result = spawnSync('node', [cli, 'doctor', emby, '--replay'], { encoding: 'utf8', env });
+
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.ok(!result.stdout.includes('✗'), result.stdout);
+});

@@ -2246,6 +2246,21 @@ one from the plugin's own directory: an author gets the same answer every run an
 different one in somebody else's checkout, so two of them working on one plugin do not
 arrive at a shared demo server as the same device.
 
+## What the app is called
+
+`yonto.app()` returns `{ name, version, platform }`: the app's name, `Yonto Player` on every
+host; its version as the viewer's About page shows it for a release, such as `5.7.1`; and a
+word for the platform it runs on: `Android TV`, `Android`, `iOS`, `macOS`, `tvOS`, `Windows`
+or `Linux`. `tools/plugin-cli` answers with its own version and `Yonto plugin CLI`. Each call
+returns a new object, so a plugin that writes to one changes nothing the next call answers.
+
+It is for a server that shows its clients by name, such as a media server's list of devices,
+or that lets in only clients that say who they are. Send it with `yonto.installId()`, which
+tells one source on one device from another; this says what the app is, never which device:
+the platform is a fixed word, never the device's own name, which is the viewer's.
+
+It arrived in contract version 36, so a plugin that calls it declares 36.
+
 ## Parsing markup
 
 `yonto.html.load(markup)` returns cheerio's `$` over that markup. It is real
@@ -2599,6 +2614,10 @@ An older app drops it and draws the episode's number in place of its still, so a
 **Version 35** added `meaning` on a filter group and its options, which the app words in the viewer's language, as described under `GET /v1/categories/{categoryId}/filters`.
 It is a result field, recorded as `getFilters.meaning`, so `lint` accepts a declaration of exactly 35 from a plugin that exports `getFilters` and requires none.
 An older app drops it and shows the group's and the option's `name`, so a plugin that sends it may declare 23 and keep its older users.
+
+**Version 36** added `yonto.app()`, the app's name, version and platform, as described under "What the app is called".
+It is a host function, so `lint` requires 36 of a plugin that calls it.
+An older app installs no plugin declaring it and keeps the release it has.
 
 **Without a version of its own**: `yonto.fetch` hands over at most 16 MB of a body,
 refusing more as `RESPONSE_TOO_LARGE`, and `bodyBase64` is asked of the host when first read. Nothing a plugin writes can need either, so a version would gate

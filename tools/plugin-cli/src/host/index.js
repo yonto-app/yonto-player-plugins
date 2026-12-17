@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createFetch, LIMITS } from './fetch.js';
 import { maskedBytes } from './mask.js';
@@ -11,16 +12,32 @@ import { crypto, encoding } from './crypto.js';
 import { Code, HostRefusal, PluginError } from '../errors.js';
 import { hostsWith } from '../manifest.js';
 
+const { version: CLI_VERSION } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+
+/** What the CLI tells a plugin it is: the app's name, and itself as the platform a server's device list shows. */
+export const CLI_APP = Object.freeze({ name: 'Yonto Player', version: CLI_VERSION, platform: 'Yonto plugin CLI' });
+
+/** `yonto.installId()` for the plugin in [pluginDir]: see the host's own comment on it. */
+export function installIdOf(pluginDir, manifest) {
+  return createHash('sha256').update(`${resolve(pluginDir)}\u0000${manifest.id}`).digest('hex').slice(0, 32);
+}
+
+/** What this host tells the plugin in [pluginDir] about itself that differs by checkout or CLI version, which a fixture's key leaves out. */
+export function hostIdentityOf(pluginDir, manifest, app = CLI_APP) {
+  return { installId: installIdOf(pluginDir, manifest), app };
+}
+
 /**
  * [session] is what a television would hold for a linkLogin (`YONTO_PLUGIN_SESSION`): the
  * account credential and its link record. [hostTransport] carries the host's own requests for
  * it, which a recording keeps apart from the plugin's; [secrets] collects what `--record` must
  * not write, and [warn] is told when the host sets a session aside. [cacheDir] null is a cache that
- * keeps nothing, a source nobody saved.
+ * keeps nothing, a source nobody saved. [app] is what `yonto.app()` answers.
  */
 export function createHost({
   manifest, config = {}, transport, storeDir, cacheDir = join(storeDir, 'cache'), pluginDir, now = Date.now, subSource = null,
   credential = null, origin = null, clearances = [], session: held = null, hostTransport = transport, secrets = null, warn = () => {},
+  app = CLI_APP,
 }) {
   // What is left of this call's allowance for `yonto.sleep`, in milliseconds, and the
   // engine's `startCall` is what refills it. Until one does, a host has no call in flight
@@ -196,7 +213,7 @@ export function createHost({
      * authors working on the same plugin do not collide on a shared demo server. Nothing is
      * written, so there is no file to go stale or to clear.
      */
-    installId: () => createHash('sha256').update(`${home}\u0000${manifest.id}`).digest('hex').slice(0, 32),
+    installId: () => installIdOf(home, manifest),
     /**
      * Which of this source's libraries the viewer picked, or null — see the contract's "A
      * source that is several".
@@ -207,6 +224,8 @@ export function createHost({
      * started.
      */
     subSource: () => subSource,
+    // A copy each time, so a plugin that writes to one changes nothing the next call answers.
+    app: () => ({ ...app }),
     // The engine (src/engines/quickjs.js) duck-types on a thrown value's `code`: a
     // hand-constructed `{ code: 'NOT_FOUND' }` is honoured exactly like one of these, so
     // this is a convenience, not the only way to raise one. See

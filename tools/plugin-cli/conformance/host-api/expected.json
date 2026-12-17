@@ -45,6 +45,7 @@
   "fetchBodyLoneSurrogate": "echoed",
   "fetchUrlLoneSurrogate": "landed beside it|https://conformance.test/lone%EF%BF%BD/landed",
   "installId": "stable",
+  "app": "Yonto Player|text|text|name,platform,version",
   "subSource": "string:library-b",
   "store": "{\"n\":1}|null",
   "storeClear": "null|null",

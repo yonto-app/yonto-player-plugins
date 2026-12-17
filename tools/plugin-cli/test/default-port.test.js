@@ -6,6 +6,7 @@ import { createHost } from '../src/host/index.js';
 import { createEngine } from '../src/engines/quickjs.js';
 import { Code } from '../src/errors.js';
 import { scratchDir } from '../src/scratch-dir.js';
+import { withoutEmbyClient } from './emby-client.js';
 
 // a Jellyfin or Emby typed as a bare `192.168.1.20` is saved as
 // `http://192.168.1.20`, port 80, and was told to check its network. Both servers listen on
@@ -38,7 +39,7 @@ function servers(answering, others = {}) {
   return {
     calls: [],
     async request(req) {
-      this.calls.push(req);
+      this.calls.push(withoutEmbyClient(req));
       const origin = new URL(req.url).origin;
       if (others[origin]) return others[origin];
       if (!answering.includes(origin)) throw new Error(`connect refused: ${origin}`);
@@ -69,7 +70,7 @@ function silent(waitMs) {
   return {
     calls: [],
     async request(req) {
-      this.calls.push(req);
+      this.calls.push(withoutEmbyClient(req));
       await new Promise((resolve) => { setTimeout(resolve, waitMs); });
       throw new Error('connect timed out');
     },

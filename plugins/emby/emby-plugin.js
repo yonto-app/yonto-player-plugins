@@ -3,8 +3,8 @@
   "kind": "content-source",
   "id": "emby",
   "name": "Emby",
-  "version": "1.18.0",
-  "contractVersion": 23,
+  "version": "1.19.0",
+  "contractVersion": 36,
   "description": "An Emby media server, reached with an ordinary login or with a server-generated API key. Not affiliated with Emby.",
   "probeQuery": "pattern",
   "provides": "source-type",
@@ -295,10 +295,6 @@ const KEY_REFUSED_MESSAGE = 'Check the API key and user ID by editing the source
 const LOGIN_REFUSED_MESSAGE = 'Check the username and password by editing the source in Settings.';
 const ACCOUNT_REFUSED_MESSAGE = "Check this account's permissions on the server.";
 
-const CLIENT = 'Yonto Player';
-const DEVICE = 'Android TV';
-const CLIENT_VERSION = '1.0';
-
 const SESSION_KEY = 'session';
 // The last credential the server refused for each of the latest servers and usernames, so a
 // wrong password is sent once.
@@ -387,11 +383,26 @@ function authHeaders(token) {
   return { 'X-Emby-Token': token };
 }
 
-function clientHeader() {
-  return {
-    'X-Emby-Authorization':
-      `Emby Client="${CLIENT}", Device="${DEVICE}", DeviceId="${deviceId()}", Version="${CLIENT_VERSION}"`,
-  };
+/**
+ * Who is asking, field for field as Emby's own apps say it: the values their apiclient appends to every call's
+ * address, in this order and form-encoded as `URLSearchParams` writes them. The token stays in its header.
+ */
+function clientQuery() {
+  const app = yonto.app();
+  const values = [
+    ['X-Emby-Client', app.name],
+    ['X-Emby-Device-Name', app.platform],
+    ['X-Emby-Device-Id', deviceId()],
+    ['X-Emby-Client-Version', app.version],
+  ];
+  return values.map(([name, value]) => `${name}=${formEncoded(value)}`).join('&');
+}
+
+/** [value] as `URLSearchParams` writes it, which QuickJS does not have. */
+function formEncoded(value) {
+  return encodeURIComponent(value)
+    .replace(/[!'()~]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
+    .replace(/%20/g, '+');
 }
 
 async function session() {
@@ -409,9 +420,11 @@ async function session() {
   return logIn();
 }
 
+// How the credential was sent is part of it, so one refused under another app version or client header is tried once more.
 async function fingerprint() {
   const hashed = await yonto.crypto.sha256(yonto.config.password || '');
-  return { server: server(), username: username(), password: hashed };
+  const app = yonto.app();
+  return { server: server(), username: username(), password: hashed, client: `${app.name} ${app.version} ${app.platform}` };
 }
 
 function sameAccount(a, b) {
@@ -441,7 +454,7 @@ async function attemptLogIn() {
   }
 
   const credential = await fingerprint();
-  if ((await refusals()).some((r) => sameAccount(r, credential) && r.password === credential.password)) {
+  if ((await refusals()).some((r) => sameAccount(r, credential) && r.password === credential.password && r.client === credential.client)) {
     yonto.log('warn', 'the same credential was refused before; not spending another attempt');
     throw yonto.error.unauthenticated(LOGIN_REFUSED_MESSAGE);
   }
@@ -449,7 +462,7 @@ async function attemptLogIn() {
   await reach();
   const response = await send(url(['Users', 'AuthenticateByName'], {}), {
     method: 'POST',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...clientHeader() },
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify({ Username: username(), Pw: yonto.config.password || '' }),
   });
   if (response.status === 401 || response.status === 403) {
@@ -493,11 +506,11 @@ function url(segments, params) {
   return `${base()}/emby/${path}${query ? `?${query}` : ''}`;
 }
 
-/** `yonto.fetch`, with a server that gave no answer said as `unreachable`, and the address it
+/** `yonto.fetch` with [clientQuery], with a server that gave no answer said as `unreachable`, and the address it
  *  found forgotten so the next call looks again. */
 async function send(address, init) {
   try {
-    return await yonto.fetch(address, init);
+    return await yonto.fetch(`${address}${address.includes('?') ? '&' : '?'}${clientQuery()}`, init);
   } catch (error) {
     // The code, never the message, which can name the URL.
     yonto.log('warn', `the request failed: ${error?.code ?? 'no code'}`);
@@ -766,7 +779,7 @@ function deviceProfileOf(device, item, toneMaps) {
   // AVPlayer takes it in.
   const copiesHevc = video.some((v) => v.codec === 'hevc');
   return {
-    Name: CLIENT,
+    Name: yonto.app().name,
     MaxStreamingBitrate: MAX_STREAMING_BITRATE,
     DirectPlayProfiles: [{
       Type: 'Video',

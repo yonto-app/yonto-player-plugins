@@ -276,6 +276,7 @@ globalThis.yonto = {
   async sleep(ms) { unwrap(await raw.__host_sleep(need(ms, 'number', 'yonto.sleep: ms'))); },
   now: () => Number(unwrap(raw.__host_now())),
   installId: () => unwrap(raw.__host_installId()),
+  app: () => unwrap(raw.__host_app()),
   subSource: () => unwrap(raw.__host_subSource()),
   log(level, message) { raw.__host_log(text(level), text(message)); },
   partial(reason) { raw.__host_partial(typeof reason === 'string' ? reason : ''); },
@@ -805,6 +806,7 @@ export function createEngine({
     // bootstrap that reads it back is the same line on both sides.
     register('__host_now', () => String(yonto.now()), false);
     register('__host_installId', () => yonto.installId(), false);
+    register('__host_app', () => yonto.app(), false);
     register('__host_subSource', () => yonto.subSource(), false);
     register('__host_storeGet', (key) => yonto.store.get(key), true);
     register('__host_storeSet',

@@ -7,9 +7,34 @@ import { spellingsOf } from '../host/mask.js';
 // the way the device's does, and `ReplayPluginTransport` reads it as `request.body ?: ""`.
 // A default only catches undefined, so null hashed as the string "null" and no fixture
 // recorded before today could be found again.
-export function fixtureName({ method, url, body }) {
-  const hash = createHash('sha256').update(`${url}\n${body ?? ''}`).digest('hex').slice(0, 16);
+export function fixtureName({ method, url, body }, identity = null) {
+  const hash = createHash('sha256').update(`${keyedUrl(url, identity)}\n${body ?? ''}`).digest('hex').slice(0, 16);
   return `${method.toLowerCase()}-${hash}.json`;
+}
+
+/**
+ * [url] with what the host says about itself ([identity], `hostIdentityOf`) as placeholders: `yonto.installId()`
+ * differs per checkout and `yonto.app()`'s version per CLI release, so a URL carrying them keys the same everywhere.
+ * The version and platform only as a whole query value, since short words could be anything elsewhere.
+ */
+export function keyedUrl(url, identity) {
+  if (!identity) return url;
+  const [address, query] = url.split(/\?(.*)/s);
+  const withoutId = (text) => spellingsOf(identity.installId).reduce((out, spelling) => out.replaceAll(spelling, '{installId}'), text);
+  if (query === undefined) return withoutId(address);
+  const values = new Map([[identity.app.version, '{appVersion}'], [identity.app.platform, '{appPlatform}']]);
+  const pairs = query.split('&').map((pair) => {
+    const equals = pair.indexOf('=');
+    if (equals < 0) return pair;
+    let value;
+    try {
+      value = decodeURIComponent(pair.slice(equals + 1).replaceAll('+', ' '));
+    } catch {
+      return pair;
+    }
+    return values.has(value) ? `${pair.slice(0, equals + 1)}${values.get(value)}` : pair;
+  });
+  return withoutId(`${address}?${pairs.join('&')}`);
 }
 
 /**
@@ -21,6 +46,7 @@ export function fixtureName({ method, url, body }) {
  */
 export function createRecordTransport({
   inner, dir, secrets = null, hostOwn = false, learn = () => {}, refused = (file, why) => { throw new Error(`${file}: ${why}`); },
+  identity = null,
 }) {
   mkdirSync(dir, { recursive: true });
   return {
@@ -28,9 +54,9 @@ export function createRecordTransport({
       const response = await inner.request(req);
       learn(req, response);
       const held = secrets?.list({ hostOwn }) ?? [];
-      const name = fixtureName(req);
+      const name = fixtureName(req, identity);
       const fixture = withSecretsReplaced({
-        request: { method: req.method, url: req.url, body: req.body ?? null },
+        request: { method: req.method, url: keyedUrl(req.url, identity), body: req.body ?? null },
         response: redacted(response),
       }, held);
       const survivor = held.find(({ value }) => spellingsOf(value).some((spelling) => survives(fixture, spelling)));

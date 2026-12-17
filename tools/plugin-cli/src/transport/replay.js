@@ -3,10 +3,11 @@ import { join } from 'node:path';
 import { Code, PluginError } from '../errors.js';
 import { fixtureName } from './record.js';
 
-export function createReplayTransport({ dir }) {
+/** [identity] is `hostIdentityOf`'s, for fixtures whose requests carry what the host says about itself. */
+export function createReplayTransport({ dir, identity = null }) {
   return {
     async request(req) {
-      const file = join(dir, fixtureName(req));
+      const file = join(dir, fixtureName(req, identity));
       if (!existsSync(file)) {
         // Which of the two it is changes what an author should do, and the message used to
         // tell them to record — advice that is wrong for a plugin whose fixtures were

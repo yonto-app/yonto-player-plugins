@@ -1,4 +1,5 @@
 [
+  "app",
   "cache.get",
   "cache.remove",
   "cache.set",

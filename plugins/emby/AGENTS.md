@@ -10,7 +10,7 @@ Hence *Not affiliated with Emby* in the manifest's description.
 
 ## Files
 
-- `emby-plugin.js` — the plugin: the five required methods plus, since contract 23, `getContinueWatching`, `reportPlayback` and `setPlayed`.
+- `emby-plugin.js` — the plugin: the five required methods plus, since contract 23, `getContinueWatching`, `reportPlayback` and `setPlayed`. It declares 36 for `yonto.app()`.
 - `fixtures/` and `doctor.json` — recorded from a real server, see *Fixtures*.
 - `tools/plugin-cli/test/emby.test.js` — the fixtures replayed, plus a scripted server for the sign-in.
 - `tools/plugin-cli/test/emby-play-state.test.js` — the play state: reads replayed, writes against a scripted server.
@@ -25,13 +25,20 @@ There is no public Emby demo server to test against (searched for one on #676; d
 Searched again on 2026-09-24: `test.emby.media:8096` is Emby's own live server (4.7.14) but no login for it is published anywhere, and every shared account the Chinese 公益服 lists publish is dead or now needs a Telegram sign-up, so a local Docker server is still the way to test.
 One trap setting that server up through its API: a library made with `POST /Library/VirtualFolders` fetches no metadata, and an item update takes genres as `GenreItems` (`[{Name}]`), silently ignoring `Genres`.
 
-- **Sign-in** is `POST /emby/Users/AuthenticateByName` with `{Username, Pw}` and a client header, `X-Emby-Authorization: Emby Client="…", Device="…", DeviceId="…", Version="…"`. It answers `User`, `SessionInfo`, `AccessToken` and `ServerId`.
-  Without a client header it answers 400. `Authorization` works as the header name too, and `MediaBrowser` works as the scheme word, but `Emby` is what Emby documents, so that is what is sent.
+- **Sign-in** is `POST /emby/Users/AuthenticateByName` with `{Username, Pw}` and the client's name and device (the next point). It answers `User`, `SessionInfo`, `AccessToken` and `ServerId`.
+  Without the client's name and device it answers 400 (500 on 4.10.3).
+- **Every call says who is asking the way Emby's own apps do**: `X-Emby-Client`, `X-Emby-Device-Name`, `X-Emby-Device-Id` and `X-Emby-Client-Version`, appended to the address in that order and form-encoded, as the apiclient in the server's own web app does (`setAuthorizationInfoIntoRequest` in `/system/dashboard-ui/modules/emby-apiclient/apiclient.js`, through `URLSearchParams`, read from Emby Server 4.10.3's image on 2026-12-17).
+  The values are `yonto.app()`'s and the device id: `Yonto Player`, the platform word (`Android+TV`, which the server reads back as `Android TV`), `lantern-<installId>`, and the app's version.
+  The archived MediaBrowser/Emby.ApiClient.Javascript does the same from server 4.4.0.21 on (`_queryStringAuth` and `_separateHeaderValues` are set together, so no app sends these as separate headers), and an `X-Emby-Authorization: MediaBrowser Client="…", …` header before it.
+  So no `X-Emby-Authorization` is sent, and the token stays in `X-Emby-Token`, the one value Emby's apps put in the address that this plugin keeps out of it.
+  They leave out `X-Emby-Language`, which Emby's apps add from the viewer's language, since a plugin is not told it.
+  The device id keeps its `lantern-` prefix, so a viewer's server keeps the row it has.
 - **Every later call** carries `X-Emby-Token`. `Authorization: Emby Token="…"` and `MediaBrowser Token="…"` work as well; the opposite of Jellyfin 12, which answers 401 to `X-Emby-Token`.
   No token, a wrong one, or one whose session was signed out answers 401 (`Access token is invalid or expired.`).
 - **An API key** (Dashboard > Advanced > Security, or `POST /Auth/Keys`) goes in the same header and reads `/Users/{id}/Views` like a login's token.
 - **Signing in again with the same device id hands back the same token**, rather than replacing the session as Jellyfin does.
 - **Six wrong passwords in a row did not lock a default non-admin account**, and the right one still worked after them. The refused-credential fingerprint stays anyway: it costs nothing, and a server can be set up to lock.
+  It names the app's name, version and platform the password was sent as, besides Jellyfin's fields, so a refusal kept by an older app, or before #4506's client values, is worth one more attempt (a server or a proxy in front of it may have let us in since).
 - **The `/emby` prefix is not required on 4.10**: bare paths answer the same. Every call uses it anyway, because it is what the spec's server URL says, and a viewer who typed an address ending in `/emby` has that stripped rather than doubled.
 - **No `getRecommendations`.** A server has no featured list of its own, and its best-rated ten stood in for one, the same banner for good; Home mixes one out of the shelves instead, as it does for Jellyfin and Plex.
 - **A listing leaves out `ProductionYear`, `OfficialRating` and `CommunityRating` unless `Fields` names them.** The last is where Emby differs from Jellyfin, which sends it unasked; nothing here asks for it now. A detail call returns everything whether asked or not; `Fields` is sent there anyway.
@@ -102,22 +109,22 @@ Checked on 2026-10-18 against Emby Server 4.9.3.0 in Docker, as Jellyfin's were 
 
 Emby keeps them as chapters, so the detail call also asks for `Chapters` (`DETAIL_ITEM_FIELDS`, `STREAM_FIELDS`).
 A chapter with `MarkerType` `IntroStart` pairs into an `intro` only with the very next intro mark when that is an `IntroEnd` (an unmatched or repeated `IntroStart` is dropped), and a `CreditsStart` is `credits` with no `end`; ordinary chapters are ignored. `StartPositionTicks` is in 100 ns ticks, sent as seconds.
-Declared at 23, not 24: `segments` is a result field an older app drops.
+No declaration of 24: `segments` is a result field an older app drops.
 **Not measured:** the seeded Emby 4.10.0.40 accepts `Fields=Chapters` and has no markers, so the `MarkerType` names are from forum posts and 240-MP's wiki, and the fixtures' chapters are hand-written. Check them against a server with detected intros.
 
 ## Episode numbers (contract 25)
 
 An episode's option carries `episode`, its `IndexNumber`, beside `season`, and only when the server has both `ParentIndexNumber` and `IndexNumber`: the host asks TheIntroDB by those numbers, so the label's `S1E00` defaults for an unnumbered episode are never sent as numbers.
-The plugin still declares 23, since `episode` is a result field an older app drops.
+It needs no declaration of 25, since `episode` is a result field an older app drops.
 
 ## What a copy is (contract 27)
 
 A film's option carries `video` from its default source's video stream: `Width`, `Height` and `VideoRange` in Emby's names (`SDR`, `HDR 10`, `HDR 10+`, `HLG`, `DolbyVision`, the last for every profile).
 An episode carries its size, not its range: the listing asks `Fields=Width,Height,Overview,PremiereDate`, which Emby 4.10 answers on each item, and never `MediaSources`; its range is only in its own media source.
-Declared at 23 still. The recorded episode listing was re-keyed by hand to the `Fields` request, and its two episodes given sizes (1920x1080 and 3840x2160) the recording never asked for.
-A film's option also carries `video.codec` from that stream's `Codec` (`h264`, `hevc`, `vp9` or `av1`), and `audio` from its default source's sound: the stream at the source's `DefaultAudioStreamIndex`, else the one `IsDefault`, else the first, its `Codec` and `Channels`, and its FFmpeg `Profile` saying `atmos` (`… + Dolby Atmos`), `dtsX` (`DTS:X`) or `dtsHdMa` (`DTS-HD MA`) where that is a kind of its codec. An episode says neither: its listing carries no streams. Contract 32, declared at 23 still; checked against the recorded clip (H.264, mono AAC) and hand-written answers, since no real server here had a surround or Atmos file.
+It needs no declaration of its own. The recorded episode listing was re-keyed by hand to the `Fields` request, and its two episodes given sizes (1920x1080 and 3840x2160) the recording never asked for.
+A film's option also carries `video.codec` from that stream's `Codec` (`h264`, `hevc`, `vp9` or `av1`), and `audio` from its default source's sound: the stream at the source's `DefaultAudioStreamIndex`, else the one `IsDefault`, else the first, its `Codec` and `Channels`, and its FFmpeg `Profile` saying `atmos` (`… + Dolby Atmos`), `dtsX` (`DTS:X`) or `dtsHdMa` (`DTS-HD MA`) where that is a kind of its codec. An episode says neither: its listing carries no streams. Contract 32, needing no declaration of its own; checked against the recorded clip (H.264, mono AAC) and hand-written answers, since no real server here had a surround or Atmos file.
 
-An episode's option carries `about` for its row: its `Primary` image (640 wide), its `Name`, `Overview`, `RunTimeTicks` in minutes and `PremiereDate`'s day, which the listing asks for with `Fields=Overview,PremiereDate`; only an episode with both its numbers. Contract 33, declared at 23 still.
+An episode's option carries `about` for its row: its `Primary` image (640 wide), its `Name`, `Overview`, `RunTimeTicks` in minutes and `PremiereDate`'s day, which the listing asks for with `Fields=Overview,PremiereDate`; only an episode with both its numbers. Contract 33, needing no declaration of its own.
 
 An episode with no `Primary` image takes the first chapter image the server already extracted from 3 minutes to 35% of its runtime as its still (`Items/{id}/Images/Chapter/{index}`), which needs the library's chapter image extraction to have run; the listing asks for `Chapters` for it.
 Where it has neither, its option carries `preview`: `Videos/{id}/stream?Static=true` with the login in its `Authorization` header and `DateModified` as its version, which the app reads one frame from for the row (`docs/design/2026-12-09-episode-frames.md`).
@@ -126,7 +133,7 @@ Emby documents `Static=true` as the file streamed as stored, and a live check on
 ## Cast and crew (contract 31)
 
 From the detail's `People` and `Studios`, which the detail asks for by name (a real Emby server sent them on one item whatever `Fields` said, 2026-11-29): an `Actor` or `GuestStar` is the cast, in the server's order, with `Role` as the role and the person's `Primary` image by its tag as the photo, unsigned like a poster; a `Director` and a `Writer` are the crew, each with their picture the same way, and a producer or composer is left out. The recorded detail fixtures were re-keyed by hand to the new `Fields` and carry no people, so the tests script their own.
-At most 50 of the cast and 10 of each other part are sent, and a title with none sends no `credits`. Declared at 23 still.
+At most 50 of the cast and 10 of each other part are sent, and a title with none sends no `credits`. It needs no declaration of its own.
 
 ## The server's name
 
@@ -172,6 +179,7 @@ Not seen: 115 itself, or whether it refuses OkHttp's User-Agent.
 ## Fixtures
 
 Recorded with `doctor --record` and `run … --record` against the Docker server above, signed in with an API key so no login and no password is in any of them (a request's headers are never written).
+Each request's address ends in the client values, written with the CLI's `{installId}`, `{appVersion}` and `{appPlatform}` placeholders so any checkout and CLI version replays them; for #4506 they were appended to every request by hand and each file renamed to the hash of its new request.
 Then the recording machine's address was replaced with `https://emby.example.com` and the user id with `fixture-user-id`, in each request and body, and each file renamed to the hash of its new request; `doctor.json` names those same values, and its `apiKey` is a placeholder the replay never compares.
 To re-record, point `YONTO_PLUGIN_CONFIG` at an Emby of your own with an API key and user id, record, and rewrite the address and user id the same way.
 `probeQuery` is `pattern`, a title in that library.
@@ -179,6 +187,6 @@ The recording library's clips matched nothing, so their `ProviderIds` were empty
 For external subtitles the film detail (`Items/9`) and the series detail were re-keyed by hand to their `MediaSources` requests, the film's source given subtitle streams in the shape 4.9.3 answered with (a default SRT and a SAMI beside it, with a PGS file and a track inside it that are not offered), and the first episode's own answer (`Items/13?Fields=MediaSources`, `getStream`'s request) written from its recorded listing entry with a SRT and a forced ASS: hand-written in a real server's shape, not recorded.
 For contract 23 the fixtures were re-keyed by hand, not re-recorded: every item request gained `EnableUserData=true` (so each file is renamed to the hash of its new request), the episode listing's two episodes got a resume point (750 s) and a not-played mark, `Test Pattern` in the movies listing got a played mark, and the Resume answer was written to match. The recorded 4.10 bodies already carried `UserData` (a played flag, no date), so the rest is as recorded.
 For segments the item requests that ask for `MediaSources` gained `Chapters` and were re-keyed by hand, and the film's (`Items/9`) and an episode's (`Items/13`) answers gained a `Chapters` array with `IntroStart`, `IntroEnd` and `CreditsStart` marks written from forum posts, not recorded.
-For the server's name `get-6b3af786f76df471.json`, `/emby/System/Info/Public`, was written by hand in the shape 4.10 answers it, not recorded.
+For the server's name `get-58f72ae3353bb76c.json`, `/emby/System/Info/Public`, was written by hand in the shape 4.10 answers it, not recorded.
 For an earlier issue the lists `getCategories` reads (a box set, a video playlist of four and a music one) and their two counts were written by hand in the shape 4.10.2 answered with, through the plugin and the record transport so they are keyed by its own requests; what a list holds is a scripted server in `emby.test.js`, over the recorded library's items.
-For the converted stream a film became a `track`, so `get-c2fa2b3f3e04c310.json` (the film's own `Items/9?Fields=MediaSources,Chapters`, `getStream`'s request) was written from the recorded film detail's answer, re-keyed by hand; the decision itself is tested against a scripted server, in the shape 4.10 answered with.
+For the converted stream a film became a `track`, so `get-f122666e05bd92cf.json` (the film's own `Items/9?Fields=MediaSources,Chapters`, `getStream`'s request) was written from the recorded film detail's answer, re-keyed by hand; the decision itself is tested against a scripted server, in the shape 4.10 answered with.

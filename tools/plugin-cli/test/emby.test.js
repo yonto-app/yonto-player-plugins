@@ -1,14 +1,17 @@
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadManifest } from '../src/manifest.js';
-import { createHost } from '../src/host/index.js';
+import { createHost, hostIdentityOf } from '../src/host/index.js';
+import { createStore } from '../src/host/store.js';
 import { createReplayTransport } from '../src/transport/replay.js';
 import { createEngine } from '../src/engines/quickjs.js';
 import { Code, PluginError } from '../src/errors.js';
 import { scratchDir } from '../src/scratch-dir.js';
+import { withoutEmbyClient } from './emby-client.js';
 
 // Two halves: the fixtures recorded from a real Emby 4.10 (plugins/emby/AGENTS.md says which),
 // replayed, for what the plugin asks and makes of the answers; and a scripted server for the
@@ -19,13 +22,13 @@ const MOVIES = '3';
 const SHOWS = '5';
 const SERIES = '11';
 
-function hostFor(config, transport, storeDir = scratchDir('lp-emby-')) {
-  const host = createHost({ manifest: loadManifest(dir), config, transport, storeDir, pluginDir: dir });
+function hostFor(config, transport, storeDir = scratchDir('lp-emby-'), app = undefined) {
+  const host = createHost({ manifest: loadManifest(dir), config, transport, storeDir, pluginDir: dir, app });
   return { engine: createEngine({ dir, host }), requests: host.requests, yonto: host.yonto, logs: host.logs };
 }
 
 function replayed() {
-  return hostFor(RECORDED, createReplayTransport({ dir: join(dir, 'fixtures') }));
+  return hostFor(RECORDED, createReplayTransport({ dir: join(dir, 'fixtures'), identity: hostIdentityOf(dir, loadManifest(dir)) }));
 }
 
 test('only movie and tv show libraries become categories, with the server\'s collections and playlists after them', async () => {
@@ -143,7 +146,7 @@ test('an episode offers its own subtitle files when played, under its own media 
   // The listing asks for each episode's size and never its media sources, which would weigh every open of the show.
   assert.ok(requests[1].url.includes('Fields=Width%2CHeight%2COverview%2CPremiereDate%2CChapters%2CDateModified%2CContainer&'), requests[1].url);
   assert.ok(!requests[1].url.includes('MediaSources'), requests[1].url);
-  assert.ok(requests[2].url.endsWith('/Items/13?Fields=MediaSources%2CChapters'), requests[2].url);
+  assert.ok(withoutEmbyClient(requests[2]).url.endsWith('/Items/13?Fields=MediaSources%2CChapters'), requests[2].url);
   assert.deepEqual(stream.subtitles.map(({ url, mimeType, forced }) => ({ url, mimeType, forced })), [
     { url: `${RECORDED.serverUrl}/emby/Videos/13/mediasource_13/Subtitles/2/Stream.srt`, mimeType: 'application/x-subrip', forced: false },
     { url: `${RECORDED.serverUrl}/emby/Videos/13/mediasource_13/Subtitles/3/Stream.ass`, mimeType: 'text/x-ssa', forced: true },
@@ -183,12 +186,14 @@ const viewsOk = {
 };
 const namesOk = { status: 200, headers: {}, bodyBase64: body({ Items: [{ Name: 'Drama' }] }) };
 
-/** Answers by method and a fragment of the url, and keeps every request. */
+/** Answers by method and a fragment of the url, and keeps every request: in [sent] as sent, in [calls] without the client values. */
 function scripted(answers) {
   return {
     calls: [],
+    sent: [],
     async request(req) {
-      this.calls.push(req);
+      this.sent.push(req);
+      this.calls.push(withoutEmbyClient(req));
       const key = Object.keys(answers).find((k) => {
         const [method, fragment] = k.split(' ');
         return req.method === method && req.url.includes(fragment);
@@ -283,18 +288,92 @@ test('an episode with no picture names its file as stored for a frame, and one w
 
 test('a username and password are exchanged for a token that later calls carry', async () => {
   const transport = scripted({ 'POST AuthenticateByName': loginOk, 'GET Views': viewsOk });
-  const { engine, yonto } = hostFor(withPassword, transport);
+  const { engine } = hostFor(withPassword, transport);
 
   const categories = await engine.call('getCategories', []);
 
   assert.deepEqual(categories.map((c) => c.id), ['3'], 'music and collections are not libraries this app plays');
   const [login, views] = transport.calls;
   assert.equal(login.url, `${SERVER}/emby/Users/AuthenticateByName`);
-  assert.equal(login.headers['X-Emby-Authorization'],
-    `Emby Client="Yonto Player", Device="Android TV", DeviceId="lantern-${yonto.installId()}", Version="1.0"`);
   assert.deepEqual(JSON.parse(login.body), { Username: 'demo', Pw: 'hunter2' });
   assert.equal(views.headers['X-Emby-Token'], TOKEN);
   assert.equal(views.url, `${SERVER}/emby/Users/${USER}/Views`);
+});
+
+// What Emby's own apps add to every address (the apiclient in the server's dashboard-ui, 4.10.3, through
+// URLSearchParams), with this app's name, platform and version.
+const TV = { name: 'Yonto Player', version: '5.7.1', platform: 'Android TV' };
+const officialFrom = (installId) => new URLSearchParams([
+  ['X-Emby-Client', 'Yonto Player'],
+  ['X-Emby-Device-Name', 'Android TV'],
+  ['X-Emby-Device-Id', `lantern-${installId}`],
+  ['X-Emby-Client-Version', '5.7.1'],
+]).toString();
+const shapedLikeEmbys = (req, official) => req.url.endsWith(`?${official}`) || req.url.endsWith(`&${official}`);
+
+test('every call says who is asking with the fields Emby\'s own apps send, as the app the host says it is', async () => {
+  const transport = scripted({ 'POST AuthenticateByName': loginOk, 'GET Views': viewsOk });
+  const { engine, yonto } = hostFor(withPassword, transport, undefined, TV);
+
+  await engine.call('getCategories', []);
+
+  for (const call of transport.sent) {
+    assert.ok(shapedLikeEmbys(call, officialFrom(yonto.installId())), call.url);
+    assert.deepEqual(Object.keys(call.headers).filter((name) => /^X-Emby-(Client|Device|Authorization)/.test(name)), [], call.url);
+  }
+  assert.equal(transport.sent[1].headers['X-Emby-Token'], TOKEN);
+});
+
+test('the client values are written as URLSearchParams writes them, whatever they hold', async () => {
+  const odd = { name: 'Yonto Player', version: '5.7.1 (beta)~!', platform: "Viewer's TV * 2" };
+  const transport = scripted({ 'POST AuthenticateByName': loginOk, 'GET Views': viewsOk });
+  const { engine, yonto } = hostFor(withPassword, transport, undefined, odd);
+
+  await engine.call('getCategories', []);
+
+  const expected = new URLSearchParams([
+    ['X-Emby-Client', odd.name],
+    ['X-Emby-Device-Name', odd.platform],
+    ['X-Emby-Device-Id', `lantern-${yonto.installId()}`],
+    ['X-Emby-Client-Version', odd.version],
+  ]).toString();
+  assert.ok(transport.sent[0].url.endsWith(`?${expected}`), transport.sent[0].url);
+});
+
+// A server or a proxy in front of it that lets in only what looks like Emby's own apps.
+test('a server that lets in only Emby\'s own apps\' shape signs us in', async () => {
+  const { yonto } = hostFor(withPassword, scripted({}));
+  const official = officialFrom(yonto.installId());
+  const gate = (answer) => (req) => (shapedLikeEmbys(req, official) && req.headers['X-Emby-Authorization'] === undefined
+    ? answer : { status: 400, headers: {}, bodyBase64: body({}) });
+  const transport = scripted({ 'POST AuthenticateByName': gate(loginOk), 'GET Views': gate(viewsOk) });
+
+  const categories = await hostFor(withPassword, transport, undefined, TV).engine.call('getCategories', []);
+
+  assert.deepEqual(categories.map((c) => c.id), ['3']);
+});
+
+test('a refusal under another app version is worth one more attempt, and only one', async () => {
+  const transport = scripted({ 'POST AuthenticateByName': refused });
+  const storeDir = scratchDir('lp-emby-updated-');
+  const signIn = (app) => assert.rejects(() => hostFor(withPassword, transport, storeDir, app).engine.call('getCategories', []));
+
+  await signIn(TV);
+  await signIn({ ...TV, version: '5.7.2' });
+  await signIn({ ...TV, version: '5.7.2' });
+
+  assert.equal(transport.logins(), 2);
+});
+
+test('a refusal kept before the client header changed does not stop the next attempt', async () => {
+  const transport = scripted({ 'POST AuthenticateByName': loginOk, 'GET Views': viewsOk });
+  const storeDir = scratchDir('lp-emby-kept-');
+  const password = createHash('sha256').update(withPassword.password).digest('hex');
+  await createStore({ dir: storeDir }).set('refused', [{ server: SERVER, username: 'demo', password }]);
+
+  await hostFor(withPassword, transport, storeDir).engine.call('getCategories', []);
+
+  assert.equal(transport.logins(), 1);
 });
 
 test('an address typed with /emby on the end is not given a second one', async () => {
@@ -1003,18 +1082,18 @@ const NIGHT_FILMS = { Id: '40', Name: 'Night Films', Type: 'BoxSet', DateCreated
 const WEEKEND = { Id: '41', Name: 'Weekend Mix', Type: 'Playlist', DateCreated: '2026-11-26T23:14:43.0000000Z' };
 const ROAD_SONGS = { Id: '42', Name: 'Road Songs', Type: 'Playlist', DateCreated: '2026-11-26T23:14:43.0000000Z' };
 const recordedItems = (file) => JSON.parse(Buffer.from(JSON.parse(readFileSync(join(dir, 'fixtures', file), 'utf8')).response.bodyBase64, 'base64')).Items;
-const [BLUE_HOUR, TEST_PATTERN] = recordedItems('get-55be75dfe26eb6da.json');
-const [PIONEER] = recordedItems('get-49e3e651dbc0157d.json');
-const [EPISODE_1, EPISODE_2] = recordedItems('get-26ef8d61a3b6bc01.json');
+const [BLUE_HOUR, TEST_PATTERN] = recordedItems('get-f50751815e03afff.json');
+const [PIONEER] = recordedItems('get-1a1acc0ef12705e1.json');
+const [EPISODE_1, EPISODE_2] = recordedItems('get-5138056ed0675db9.json');
 
 /** [lists] are the server's, [held] what each list holds by id, [videos] how many of a playlist's are video. */
 function curated({ lists = [NIGHT_FILMS, WEEKEND, ROAD_SONGS], held = {}, videos = { 41: 4, 42: 0 }, series = [PIONEER], failLists = false, ignoresPaging = false, countFails = () => false, counted = true } = {}) {
-  const replay = createReplayTransport({ dir: join(dir, 'fixtures') });
+  const replay = createReplayTransport({ dir: join(dir, 'fixtures'), identity: hostIdentityOf(dir, loadManifest(dir)) });
   const sent = [];
   const counting = { open: 0, most: 0 };
   const transport = {
     request(req) {
-      sent.push(req);
+      sent.push(withoutEmbyClient(req));
       const { searchParams } = new URL(req.url);
       const types = (searchParams.get('IncludeItemTypes') || '').split(',');
       if (types.includes('BoxSet') || types.includes('Playlist')) {

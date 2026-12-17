@@ -47,6 +47,7 @@
     "getMediaDetail.video.codec": 32,
     "getMediaDetail.about": 33,
     "getMediaDetail.preview": 34,
-    "getFilters.meaning": 35
+    "getFilters.meaning": 35,
+    "yonto.app": 36
   }
 }

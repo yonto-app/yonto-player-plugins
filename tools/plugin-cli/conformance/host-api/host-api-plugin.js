@@ -58,6 +58,19 @@ function installIdShape() {
 }
 
 /**
+ * What a host must say about `yonto.app()`: our name, and a version and platform as
+ * non-empty strings, which differ between hosts on purpose. A fresh object each call, so a
+ * plugin that writes to one cannot change what the next call answers.
+ */
+function appShape() {
+  const once = yonto.app();
+  once.name = 'Somebody Else';
+  const again = yonto.app();
+  const text = (value) => (typeof value === 'string' && value !== '' ? 'text' : typeof value);
+  return [again.name, text(again.version), text(again.platform), Object.keys(again).sort().join(',')].join('|');
+}
+
+/**
  * What a host hands through as the viewer's chosen catalog — see the contract's "A source
  * that is several".
  *
@@ -180,6 +193,7 @@ export default {
       { id: 'newFunction', name: newFunction() },
       { id: 'compiledModule', name: compiledModule() },
       { id: 'installId', name: installIdShape() },
+      { id: 'app', name: appShape() },
       { id: 'subSource', name: subSourceHandedIn() },
       { id: 'store', name: await storeRoundTrip() },
       { id: 'storeClear', name: await storeClearRoundTrip() },
