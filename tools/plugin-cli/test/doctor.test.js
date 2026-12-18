@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NOT_LOGGED_IN, runDoctor } from '../src/doctor.js';
+import { NOT_LOGGED_IN, readsAtOnce, runDoctor, runReadsAtOnce } from '../src/doctor.js';
 import { Code, PluginError } from '../src/errors.js';
 
 function fakeEngine(impl) {
@@ -1214,3 +1214,34 @@ for (const [code, detail] of [
     assert.equal(step('search').partial, null);
   });
 }
+
+const answering = (answer) => ({ engine: { call: async () => answer }, requests: [{}] });
+
+test('a plugin is run as many reads at once as it declares, and never more than the host runs', () => {
+  assert.equal(readsAtOnce({}), 1);
+  assert.equal(readsAtOnce({ parallelCalls: 2 }), 2);
+  assert.equal(readsAtOnce({ parallelCalls: 10 }), 3);
+});
+
+test('reads at once pass when each answers what the call on its own answered', async () => {
+  const alone = [{ id: 'a', name: 'A' }];
+  const step = await runReadsAtOnce({ runs: [answering(alone), answering(alone)], alone });
+  assert.equal(step.ok, true);
+  assert.equal(step.message, '2 getCategories at once, all alike');
+  assert.equal(step.requests, 2);
+});
+
+test('a read at once that answers differently is named as a race on what the plugin keeps', async () => {
+  const alone = [{ id: 'a', name: 'A' }];
+  const step = await runReadsAtOnce({ runs: [answering(alone), answering([])], alone });
+  assert.equal(step.ok, false);
+  assert.match(step.message, /read before it is written/);
+});
+
+test('a read at once that throws fails with what it threw', async () => {
+  const thrown = { engine: { call: async () => { throw new PluginError(Code.UNAVAILABLE, 'the store was empty'); } }, requests: [] };
+  const step = await runReadsAtOnce({ runs: [answering([]), thrown], alone: [] });
+  assert.equal(step.ok, false);
+  assert.equal(step.code, Code.UNAVAILABLE);
+  assert.equal(step.message, 'the store was empty');
+});

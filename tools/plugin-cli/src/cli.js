@@ -20,7 +20,7 @@ import { createReplayTransport } from './transport/replay.js';
 import { createEngine } from './engines/quickjs.js';
 import { scratchDir } from './scratch-dir.js';
 import { validateResult } from './contract.js';
-import { runDoctor } from './doctor.js';
+import { readsAtOnce, runDoctor, runReadsAtOnce } from './doctor.js';
 import { partialShown } from './partial.js';
 import { formatReport } from './format.js';
 import { bundlePlugin } from './bundle.js';
@@ -245,7 +245,7 @@ function requireConfig(manifest, config, dir) {
     { missing });
 }
 
-function hostAndEngine(dir, flags) {
+function hostAndEngine(dir, flags, storeDir = null) {
   const manifest = loadManifest(dir);
   const fixturesDir = join(dir, 'fixtures');
   const config = configFor(dir, manifest);
@@ -265,7 +265,7 @@ function hostAndEngine(dir, flags) {
     // What a television holds for a linkLogin: environment only, never a file.
     session: sessionFromEnv(),
     warn: (line) => console.error(`⚠ ${line}`),
-    storeDir: scratchDir(`yonto-${manifest.id}-`),
+    storeDir: storeDir ?? scratchDir(`yonto-${manifest.id}-`),
     pluginDir: dir,
     // Whatever the viewer would have picked on a television. Absent is the ordinary case
     // and means the same thing there: nobody has chosen yet, so the source picks for
@@ -507,6 +507,22 @@ async function lint(dir) {
       { dir });
   }
 
+  // The app offers its switch by the declaration rather than the contract, so either half
+  // alone is a switch that does nothing or a switch nobody can see.
+  const reports = ['reportPlayback', 'setPlayed'].filter((method) => surface.exports.includes(method));
+  if (manifest.reportsPlayback === true && reports.length === 0) {
+    throw new PluginError(Code.MANIFEST_INVALID,
+      'reportsPlayback is declared and neither reportPlayback nor setPlayed is exported — the ' +
+      'app would offer to tell a server what is watched and have nothing to tell it with',
+      { dir });
+  }
+  if (reports.length > 0 && manifest.reportsPlayback !== true) {
+    throw new PluginError(Code.MANIFEST_INVALID,
+      `${reports.join(' and ')} ${reports.length > 1 ? 'are' : 'is'} exported and reportsPlayback ` +
+      'is not declared — the app offers the switch that turns reporting off only to a plugin that declares it',
+      { dir });
+  }
+
   // A picker whose answer nothing reads. `getSubSources` offers a viewer a choice, and
   // `yonto.subSource()` is the only way that choice comes back — so a plugin exporting one
   // without reading the other gives a television a list, takes the pick, rebuilds the source
@@ -578,7 +594,8 @@ async function lint(dir) {
       `${required}: ${[...new Set(because)].join(', ')}`,
       { declared: manifest.contractVersion, required });
   }
-  const mayNeed = surface.mayAnswerWith.filter((field) => field.version === manifest.contractVersion);
+  const mayNeed = [...surface.mayAnswerWith, ...surface.mayDeclare]
+    .filter((field) => field.version === manifest.contractVersion);
   if (manifest.contractVersion > required && mayNeed.length === 0) {
     console.log(`⚠ contract          declares ${manifest.contractVersion}, uses nothing newer than ` +
       `${required} — a version higher than it needs refuses apps that could run it`);
@@ -683,6 +700,16 @@ async function doctor(dir, flags) {
     sources: (await pluginSources(dir)).sources, pagination: manifest.pagination, loggedOut,
     allowedHosts: manifest.allowedHosts ?? [],
   });
+  // Run the way a television runs it: its reads at once, each in a runtime of its own over the one store, from cold.
+  const atOnce = readsAtOnce(manifest);
+  if (atOnce > 1 && report.categories !== null) {
+    const fresh = scratchDir(`yonto-${manifest.id}-`);
+    const runs = Array.from({ length: atOnce }, () => hostAndEngine(dir, flags, fresh));
+    const step = await runReadsAtOnce({ runs, alone: report.categories });
+    requests.push(...runs.flatMap((run) => run.requests));
+    report.steps.push(step);
+    report.ok = report.ok && step.ok;
+  }
   report.steps.unshift(...linkSteps);
   report.ok = report.ok && linkSteps.every((step) => step.ok);
   console.log(formatReport(manifest, report, requests, conceal));

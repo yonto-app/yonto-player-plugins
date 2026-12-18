@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "jellyfin",
   "name": "Jellyfin",
-  "version": "1.24.0",
+  "version": "1.24.1",
   "contractVersion": 23,
   "description": "A Jellyfin media server, reached with an ordinary login or with a server-generated API key.",
   "probeQuery": "bubble",
@@ -11,6 +11,7 @@
   "allowedHosts": [],
   "playbackTokens": true,
   "deviceProfile": true,
+  "reportsPlayback": true,
   "configSchema": [
     {
       "id": "serverUrl",

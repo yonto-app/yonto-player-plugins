@@ -1,0 +1,6 @@
+{
+  "$comment": "What a plugin declaring parallelCalls is run with, the same on both hosts: its reads, and only these, run beside each other, each on a runtime of its own over one store, at most mostAtOnce at a time whatever it declared. Every other call runs alone, and a play still goes before every waiting call. After a site of the source answers 429 or 503 its reads run one at a time for slowedForMs. PluginManifest.MOST_CALLS_AT_ONCE, PluginManifest.PARALLEL_READS and SourceCalls.SLOWED_FOR_MS on the device (ParallelCallsRecordTest); doctor runs that many cold reads at once here (src/doctor.js).",
+  "mostAtOnce": 3,
+  "readMethods": ["getCategories", "getFilters", "getMediaList", "getMediaDetail", "search", "getRecommendations"],
+  "slowedForMs": 60000
+}

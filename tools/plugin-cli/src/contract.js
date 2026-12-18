@@ -81,6 +81,7 @@ export const MANIFEST_FACTS = {
   PLAYBACK_TOKENS: 'playbackTokens',
   BROWSER_CHECK: 'browserCheck',
   LINK_LOGIN: 'linkLogin',
+  PARALLEL_CALLS: 'parallelCalls',
 };
 
 /**

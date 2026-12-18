@@ -56,6 +56,17 @@
       "description": "Whether getStream is handed what the device plays when the host is about to play the stream, so a media server can convert what the device can't.",
       "type": "boolean"
     },
+    "reportsPlayback": {
+      "$comment": "Absent is false, and the source's form offers no switch for telling the server what is watched; reports still go to any plugin on contract 23 or later, and one without the exports answers nothing. Not a version gate: a host too old for it drops the key and offers the switch by the contract. lint refuses it without a reportPlayback or setPlayed export, and either export without it. See contracts/content-source-http.md's \"reportPlayback(report) and setPlayed(change)\".",
+      "description": "Whether the plugin exports reportPlayback or setPlayed, so the source's form offers to tell its server what is watched.",
+      "type": "boolean"
+    },
+    "parallelCalls": {
+      "$comment": "Absent is 1, one call at a time, the rule every plugin written before this one kept. Only reads (getCategories, getFilters, getMediaList, getMediaDetail, search, getRecommendations) run beside each other, each on a runtime of its own; every other call runs alone. A host runs at most 3, and runs reads one at a time for a while after a site of the source answers 429 or 503. Not a version gate: a host too old for it drops the key and runs every call alone, as before. See contracts/content-source-http.md's \"What bounds one call\".",
+      "description": "How many of this source's reads may run at once. Declare it only if nothing the plugin keeps between calls, in its store or its module, breaks when two reads run at the same time.",
+      "type": "integer",
+      "minimum": 1
+    },
     "catalogsAreRemote": {
       "$comment": "Absent is false, and false is the rule every source written before this one kept: getSubSources answers from what the source already knows. A host meeting this on a manifest it is too old to understand drops it and asks the way it always did, which is the behaviour that was there before rather than a new failure. See contracts/content-source-http.md's \"A source whose catalog list is itself remote\".",
       "description": "Whether this source's library list lives somewhere it has to go and read — an XPTV or TVBox index at a URL. Such a source may fetch inside getSubSources, and the host owes it a visible wait over an empty picker in exchange.",

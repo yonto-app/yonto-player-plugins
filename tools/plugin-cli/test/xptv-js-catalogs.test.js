@@ -234,6 +234,28 @@ test('$cache is synchronous, the way a real catalog uses it', async () => {
   assert.ok(Object.keys(store).includes(`cache:${EXT}`), Object.keys(store).join(' '));
 });
 
+// Reads run at once in runtimes of their own for a plugin declaring parallelCalls, each having loaded the map before
+// the other wrote it back, so each writes back only what it changed.
+test("two calls at once each keep what they put in $cache, neither dropping the other's", async () => {
+  const storeDir = scratchDir('lp-xptv-cat-');
+  const program = tabs('', `
+    $cache.set(String(Math.random()), '1')
+    await $fetch.get('https://s.test/slow')
+  `);
+  const released = Promise.withResolvers();
+  const answer = async () => { await released.promise; return { status: 200, headers: {}, bodyBase64: b64('{}') }; };
+  const first = engineOver(program, { storeDir, answer });
+  const second = engineOver(program, { storeDir, answer });
+
+  const both = Promise.all([first.engine.call('getCategories', []), second.engine.call('getCategories', [])]);
+  released.resolve();
+  await both;
+
+  const store = JSON.parse(readFileSync(join(storeDir, 'store.json'), 'utf8'));
+  const kept = Object.entries(store).find(([key]) => key === `cache:${EXT}`)?.[1];
+  assert.equal(Object.keys(kept?.value ?? kept ?? {}).length, 2, JSON.stringify(kept));
+});
+
 test("a catalog's cache is keyed by its address, never its class name", async () => {
   // `cache:<ext>` is what the migration from `plugins/xptv` copies a catalog's login under, so
   // the key is pinned to the character. A class name is shared by every mirror of one plugin.

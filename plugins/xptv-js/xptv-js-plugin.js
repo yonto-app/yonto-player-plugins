@@ -3,7 +3,8 @@
   "kind": "content-source",
   "id": "xptv-js",
   "name": "XPTV format",
-  "version": "0.5.0",
+  "version": "0.5.1",
+  "parallelCalls": 3,
   "contractVersion": 28,
   "description": "Reads catalogs written for the XPTV format. Each is a small program, which Yonto Player fetches from the address you supply and runs in its sandbox; Yonto Player includes no catalog.",
   "probeQuery": "画皮",
@@ -382,19 +383,45 @@ async function keepQuietly(key, value, ttlSeconds, what) {
  */
 let cacheState = null;
 
+/** What `$cache.del` leaves in [cacheState]'s `changed`, since `undefined` is a value a catalog may set. */
+const DELETED = Symbol('deleted');
+
 async function loadCache(entry) {
   const key = `cache:${entry.address}`;
   const stored = await yonto.store.get(key);
   const map = stored !== null && typeof stored === 'object' ? { ...stored } : {};
-  cacheState = { key, logName: entry.logName, map, dirty: false };
+  cacheState = { key, logName: entry.logName, map, changed: new Map() };
 }
 
-/** Written back once, at the end of the call that dirtied it, and awaited. */
+/**
+ * Written back once, at the end of the call that changed it, and awaited. Only what this call changed, over the map as
+ * it is stored now, and again if another call wrote over it in between: reads run at once in runtimes of their own
+ * (`parallelCalls`), and writing back the map this call loaded would drop what another call kept meanwhile. Best
+ * effort: the store has no compare-and-set, so a write landing between another call's read and write can still be
+ * lost, which costs the catalog a key it makes again (a sign-in at worst), never a wrong answer.
+ */
 async function flushCache() {
-  if (cacheState === null || !cacheState.dirty) return;
-  cacheState.dirty = false;
-  await keepQuietly(cacheState.key, cacheState.map, CATALOG_SOURCE_KEEP_SECONDS, `catalog ${cacheState.logName}'s cache`);
+  if (cacheState === null || cacheState.changed.size === 0) return;
+  const { key, logName, changed } = cacheState;
+  cacheState.changed = new Map();
+  const storedMap = async () => {
+    const stored = await yonto.store.get(key);
+    return stored !== null && typeof stored === 'object' ? { ...stored } : {};
+  };
+  const holds = (map) => [...changed].every(([name, value]) =>
+    (value === DELETED ? !(name in map) : JSON.stringify(map[name]) === JSON.stringify(value)));
+  for (let attempt = 0; attempt < CACHE_WRITE_ATTEMPTS; attempt++) {
+    const map = await storedMap();
+    for (const [name, value] of changed) {
+      if (value === DELETED) delete map[name];
+      else map[name] = value;
+    }
+    await keepQuietly(key, map, CATALOG_SOURCE_KEEP_SECONDS, `catalog ${logName}'s cache`);
+    if (holds(await storedMap())) return;
+  }
 }
+
+const CACHE_WRITE_ATTEMPTS = 3;
 
 /**
  * What their `$fetch` answers with: `data`, `status` and `respHeaders`, the only names their
@@ -473,11 +500,11 @@ function shimsFor(entry) {
       get: (key) => cacheState.map[String(key)],
       set: (key, value) => {
         cacheState.map[String(key)] = value;
-        cacheState.dirty = true;
+        cacheState.changed.set(String(key), value);
       },
       del: (key) => {
         delete cacheState.map[String(key)];
-        cacheState.dirty = true;
+        cacheState.changed.set(String(key), DELETED);
       },
     },
     $utils: {

@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "plex",
   "name": "Plex",
-  "version": "1.19.0",
+  "version": "1.19.1",
   "contractVersion": 23,
   "description": "The Plex servers shared with you, once you log in with a code, or your own server at an address you type.",
   "probeQuery": "bunny",
@@ -12,6 +12,7 @@
   "catalogsAreRemote": true,
   "playbackTokens": true,
   "deviceProfile": true,
+  "reportsPlayback": true,
   "configSchema": [
     {
       "id": "serverUrl",

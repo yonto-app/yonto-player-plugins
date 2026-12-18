@@ -372,6 +372,18 @@ test('a declared remote library list raises what a plugin needs, though its sour
   assert.ok(declared.required > undeclared.required, 'the declaration is what moved it');
 });
 
+// Not a floor: an app too old for it drops the key and runs every call alone, which is what it always did.
+test('declaring parallel calls justifies the version that has them without requiring it', async () => {
+  const source = { 'demo-plugin.js': 'export default { async getCategories() { return []; } };' };
+
+  const declared = await contractVersionOf(source, { parallelCalls: 2 });
+  const undeclared = await contractVersionOf(source, { parallelCalls: 1 });
+
+  assert.equal(declared.required, undeclared.required);
+  assert.deepEqual(declared.mayDeclare, [{ name: MANIFEST_FACTS.PARALLEL_CALLS, version: RECORD.since[MANIFEST_FACTS.PARALLEL_CALLS] }]);
+  assert.deepEqual(undeclared.mayDeclare, []);
+});
+
 // The third, and the one where "the source says nothing" is not a limitation of the scan
 // but the permanent condition: the code this declares is downloaded while the plugin runs,
 // so it is never in anything this could read.
@@ -509,7 +521,7 @@ test('every shipped plugin still declares a version lint accepts', async () => {
     // What `lint` holds a declaration to: what it needs, or the version of a result field it
     // may answer with, never less than what it needs.
     const required = Math.max(OLDEST, surface.required);
-    const justified = [required, ...surface.mayAnswerWith.map((field) => field.version)]
+    const justified = [required, ...[...surface.mayAnswerWith, ...surface.mayDeclare].map((field) => field.version)]
       .filter((version) => version >= required);
     assert.ok(justified.includes(manifest.contractVersion), `${id} declares ${manifest.contractVersion}, needs ${required}`);
   }

@@ -1594,6 +1594,10 @@ It is a read, so `doctor` calls it.
 ### `reportPlayback(report)` and `setPlayed(change)`
 
 Optional, and both answer nothing: an answer is ignored.
+A plugin that exports either declares **`reportsPlayback: true`** in its manifest, and a host offers the viewer the switch that turns reporting off only for a plugin that does: a contract of 23 or later says a plugin may report, not that it does.
+A host still reports to any plugin on 23 or later, so a copy packaged before the key keeps reporting, and a plugin without the exports answers nothing.
+`lint` refuses either export without the key, and the key without either export.
+The key has no version: an older app drops it and offers the switch by the contract, as it always did.
 
 ```jsonc
 // reportPlayback({ mediaId, optionId?, event, paused, position, duration?, finished?, session? })
@@ -1847,13 +1851,32 @@ be kept.
 
 ## What bounds one call
 
-**One source runs one call at a time**, however many runtimes a host builds for it.
+**One source runs one call at a time**, however many runtimes a host builds for it, unless its
+manifest says its reads may overlap.
 The device builds more than one for a saved source — Home's, and the status probe's — and
 holds all of them to one call at a time between them, since two calls at once would each read
 the source's store before the other wrote it.
 A host may have several calls outstanding to a source — a screen loading while a dialog
 asks — but the source answers them in turn, so **a slow call is a slow source**: everything
 else queued behind it waits, whatever it was for. That is not a property of any one export.
+
+**A manifest declaring `parallelCalls: n` (contract 37) has its reads answered up to `n` at a time**,
+and a host runs no more than 3 whatever it says (`conformance/parallel-calls.json`).
+The reads are `getCategories`, `getFilters`, `getMediaList`, `getMediaDetail`, `search` and
+`getRecommendations`, and each one that overlaps another runs in a runtime of its own, so one
+call per runtime still holds and the ceilings below are still per call.
+Every other call runs alone: nothing runs beside a sign-in, a report, a `checkHealth` or a
+`getStream`, which waits for the reads already running and still goes before every waiting call.
+Calls start in the order they were asked, so a read asked after a sign-in waits for it.
+After a site of the source answers 429 or 503, the host runs its reads one at a time for a minute.
+The store is one per source whichever runtime reads it, and each `get`, `set` and `remove` is
+atomic, but nothing makes a read followed by a write atomic: **a plugin declaring this must
+tolerate another call reading its store between its own read and write**, and keep nothing in its
+module that a call relies on another having set, since the next call may land in another runtime.
+`doctor` runs such a plugin's `getCategories` at once in as many runtimes over one store, from cold,
+and fails when any answers differently from the call on its own.
+An app too old for this drops the key and runs every call alone, which is why it is declared
+rather than required: a plugin declaring it may keep declaring the version it needs otherwise.
 A ceiling below is per call and starts when the call begins rather than when it was made, so
 what a caller waits is its own budget *plus* everything ahead of it, and nothing here bounds
 the queue.
@@ -2288,6 +2311,9 @@ runtime pays for the parser — tens of milliseconds on a television — and eve
 is free. A source that never parses markup never pays at all, which is most of them, because
 an API-backed source reads JSON. So the cost falls on the plugins that want it, once per
 runtime rather than once per page: a plugin that parses six listing pages pays for one.
+A host may compile the parser once for every runtime and hand it over ahead (the app does,
+to a plugin whose source names `html` or `xml`), which changes how long the first call takes
+and nothing a plugin can see.
 
 **`yonto.xml.load(markup)` is the same parser in XML mode** (version 15), for a body that
 is XML rather than a page: a CDATA section is text, a self-closing `<pic/>` closes itself, a
@@ -2335,7 +2361,8 @@ a hex string.
 **It compiles on first use**, once per runtime, out of source the host does not hand over
 until it is asked for — so a source that never calls it never pays, and a source that calls
 it six times pays once. The bundle is built by one script from one pinned version, handed
-to the realm inside a function so the realm gains no global, and
+to the realm inside a function so the realm gains no global (a host may compile it once and
+hand it over ahead, as it may the parser), and
 `conformance/host-api`'s `cryptoJs`, `cryptoJsOnce` and `cryptoJsRandom` cases hold both
 hosts to the same fourteen results over the same inputs.
 It is one of the entries `src/host/surface.js` records as a realm function, beside `html.load`
@@ -2618,6 +2645,10 @@ An older app drops it and shows the group's and the option's `name`, so a plugin
 **Version 36** added `yonto.app()`, the app's name, version and platform, as described under "What the app is called".
 It is a host function, so `lint` requires 36 of a plugin that calls it.
 An older app installs no plugin declaring it and keeps the release it has.
+
+**Version 37** added `parallelCalls` to the manifest, so a source's reads may run at once, as described under "What bounds one call".
+It is a manifest fact recorded as `parallelCalls`, so `lint` accepts a declaration of exactly 37 from a plugin that declares more than one and requires none.
+An older app drops it and runs every call alone, so a plugin that declares it may keep declaring the version it needs otherwise and keep its older users.
 
 **Without a version of its own**: `yonto.fetch` hands over at most 16 MB of a body,
 refusing more as `RESPONSE_TOO_LARGE`, and `bodyBase64` is asked of the host when first read. Nothing a plugin writes can need either, so a version would gate

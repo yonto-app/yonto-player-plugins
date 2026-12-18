@@ -38,6 +38,8 @@ const subSourcesDir = fileURLToPath(new URL('../test-plugins/sub-sources/', impo
 const redeemsTokensDir = fileURLToPath(new URL('../test-plugins/redeems-tokens/', import.meta.url));
 const redeemsUndeclaredDir = fileURLToPath(new URL('../test-plugins/redeems-undeclared/', import.meta.url));
 const deviceWithoutStreamDir = fileURLToPath(new URL('../test-plugins/device-without-stream/', import.meta.url));
+const reportsUndeclaredDir = fileURLToPath(new URL('../test-plugins/reports-undeclared/', import.meta.url));
+const saysItReportsDir = fileURLToPath(new URL('../test-plugins/says-it-reports/', import.meta.url));
 const remoteCatalogsNoPickerDir = fileURLToPath(new URL('../test-plugins/remote-catalogs-no-picker/', import.meta.url));
 const writesToLoginDir = fileURLToPath(new URL('../test-plugins/writes-to-login/', import.meta.url));
 
@@ -904,6 +906,28 @@ test('lint refuses a plugin that declares deviceProfile without exporting getStr
     () => execFileSync('node', [cli, 'lint', deviceWithoutStreamDir], { encoding: 'utf8', stdio: 'pipe' }),
     (error) => {
       assert.match(error.stderr, /deviceProfile is declared and getStream is not exported/);
+      return true;
+    },
+  );
+});
+
+// The app reads reportsPlayback, not the contract, to decide whether a source is told what is
+// watched, so each half without the other is refused.
+test('lint refuses a plugin that exports reportPlayback or setPlayed without declaring reportsPlayback', () => {
+  assert.throws(
+    () => execFileSync('node', [cli, 'lint', reportsUndeclaredDir], { encoding: 'utf8', stdio: 'pipe' }),
+    (error) => {
+      assert.match(error.stderr, /reportPlayback and setPlayed are exported and reportsPlayback is not declared/);
+      return true;
+    },
+  );
+});
+
+test('lint refuses a plugin that declares reportsPlayback without exporting reportPlayback or setPlayed', () => {
+  assert.throws(
+    () => execFileSync('node', [cli, 'lint', saysItReportsDir], { encoding: 'utf8', stdio: 'pipe' }),
+    (error) => {
+      assert.match(error.stderr, /reportsPlayback is declared and neither reportPlayback nor setPlayed is exported/);
       return true;
     },
   );

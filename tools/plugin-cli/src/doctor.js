@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { DISPLAY_TEXT, removes, spaces } from './display-text.js';
 import { Code, PluginError } from './errors.js';
 import { METHODS, OPTIONAL_METHODS as OPTIONAL, validateResult, isEmptyResult, itemsOf, cursorOf } from './contract.js';
 import { partialShown } from './partial.js';
 import { subtitlesKept } from './subtitles.js';
+
+/** The label of the step that runs a `parallelCalls` plugin's reads at once. */
+export const READS_AT_ONCE_STEP = 'reads at once';
 
 /** The label of the step that asks for a list's second page. */
 export const NEXT_PAGE_STEP = 'getMediaList (next page)';
@@ -59,6 +63,38 @@ export const NOT_LOGGED_IN = 'not logged in: run `yonto-plugin link`';
  * one raised with `{ signIn: false }`, which the plugin says no login answers: that step fails
  * with the plugin's own words.
  */
+const PARALLEL = JSON.parse(readFileSync(new URL('../conformance/parallel-calls.json', import.meta.url), 'utf8'));
+
+/** How many reads at once a television runs for [manifest]: what it declared, up to the host's own limit. */
+export function readsAtOnce(manifest) {
+  return Math.min(Math.max(1, Math.trunc(manifest.parallelCalls ?? 1)), PARALLEL.mostAtOnce);
+}
+
+/**
+ * A plugin declaring `parallelCalls` has its reads run at once on a television, each in a runtime of its own over one
+ * store, from cold: that is when whatever it keeps between calls is read by one before another has written it. So each
+ * engine asks `getCategories` at the same moment, and every one has to answer what a call on its own answers.
+ */
+export async function runReadsAtOnce({ runs, alone }) {
+  const started = Date.now();
+  const answers = await Promise.allSettled(runs.map(({ engine }) => engine.call('getCategories', [])));
+  const failed = answers.find((answer) => answer.status === 'rejected');
+  const differs = !failed && answers.some((answer) => JSON.stringify(answer.value) !== JSON.stringify(alone));
+  const failure = failed ? asFailure(failed.reason) : null;
+  return {
+    method: READS_AT_ONCE_STEP,
+    ok: !failed && !differs,
+    skipped: false,
+    code: failure?.code ?? null,
+    message: failure?.message
+      ?? (differs
+        ? 'answered differently from the call on its own: something it keeps between calls is read before it is written'
+        : `${runs.length} getCategories at once, all alike`),
+    ms: Date.now() - started,
+    requests: runs.reduce((count, run) => count + run.requests.length, 0),
+  };
+}
+
 export async function runDoctor({
   engine, requests, logs = [], takePartial = () => null, query = 'a', category = null, sources = {},
   pagination = 'page', loggedOut = false, allowedHosts = [],
@@ -105,6 +141,7 @@ export async function runDoctor({
   }
 
   let categoryId = null;
+  let categories = null;
   let itemId = null;
   // A `track` off the detail, which is the only thing `getStream` may be handed — see the
   // contract's argument table. Null when the detail carried none, and the step is then
@@ -243,6 +280,7 @@ export async function runDoctor({
         continue;
       }
       categoryId = category ?? result[0].id;
+      categories = result;
     }
     if (method === 'getMediaList') itemId = itemsOf(result)[0].id;
     if (method === 'getMediaDetail') trackToken = trackOf(result);
@@ -260,7 +298,7 @@ export async function runDoctor({
     }
   }
 
-  return { steps, sourceWarnings, ok: steps.every((s) => s.ok) };
+  return { steps, sourceWarnings, categories, ok: steps.every((s) => s.ok) };
 }
 
 /**

@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "emby",
   "name": "Emby",
-  "version": "1.19.0",
+  "version": "1.19.1",
   "contractVersion": 36,
   "description": "An Emby media server, reached with an ordinary login or with a server-generated API key. Not affiliated with Emby.",
   "probeQuery": "pattern",
@@ -11,6 +11,7 @@
   "allowedHosts": [],
   "playbackTokens": true,
   "deviceProfile": true,
+  "reportsPlayback": true,
   "configSchema": [
     {
       "id": "serverUrl",
