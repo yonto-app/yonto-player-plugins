@@ -13,6 +13,10 @@
         "home": {
           "$comment": "false keeps the category out of Home, and in Browse. Absent is true.",
           "type": "boolean"
+        },
+        "meaning": {
+          "$comment": "Contract 38: what the category is, where it is one the host words itself in the viewer's language; `name` is what an older host, and a host that does not know the meaning, shows. A host ignores a meaning it does not know.",
+          "enum": ["collections", "playlists"]
         }
       }
     },

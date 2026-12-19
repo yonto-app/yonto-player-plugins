@@ -201,6 +201,14 @@ test('a filter group and an option name only a meaning the contract words, each 
   assert.deepEqual(validateResult('getFilters', [sort('recentlyAdded', 'recentlyAdded')]).errors.map((e) => e.path), ['/0/meaning']);
 });
 
+test('a category names only a meaning the contract words', () => {
+  const category = (meaning) => ({ id: 'collections', name: 'Collections', meaning });
+
+  assert.equal(validateResult('getCategories', [category('collections'), category('playlists')]).valid, true);
+  assert.equal(validateResult('getCategories', [{ id: 'films', name: 'Films' }]).valid, true);
+  assert.deepEqual(validateResult('getCategories', [category('collection')]).errors.map((e) => e.path), ['/0/meaning']);
+});
+
 test('a summary needs an id and a title and nothing else', () => {
   assert.equal(validateResult('getMediaList', [{ id: '1', title: '庆余年' }]).valid, true);
 });

@@ -41,6 +41,7 @@ Everything past a link is **unverified**: no Plex account exists, so the resourc
   Plex also reads it from a query argument of the same name, and this plugin never uses that, because a URL ends up in logs and caches.
 - Artwork of the typed server is signed because it is the typed host: the host signs `getImageHeaders()` for a profile's `url` fields and never for a `*.` entry (`ImageRequestHeaders.signableHosts`). A shared server's artwork is signed by the host with the server's own token.
 - A 401 or 403 from the typed server is `unauthenticated`, with a sentence that depends on whether a token is saved: check it, or add one.
+  Its body goes with it as `serverSaid`, for the app to quote after the sentence.
   Signed out it is raised with `{ signIn: false }`, since nothing is bound to a typed server then and no plex.tv sign-in can answer it: the app shows the sentence as refused access and offers no login.
   Signed in it is not, and the plugin calls `yonto.session.refused()` first: a typed IP literal matching one of the account's servers' connections is bound to that server's plex.tv credential (`LinkSignIn.bindingsOf`), which the host sends over the typed token once `/identity` confirms the server, so the refusal may be plex.tv's.
   `onImageHeadersRefused` answers `renewable: false`, since only the viewer can replace a typed token.
@@ -72,7 +73,7 @@ Paging arguments go in the query rather than as headers, which Plex accepts too,
 
 A Home shelf is a library's first page with no filters, so a listing is the latest first, and the Sort group (Recently added, Title, Year, Rating) opens on that.
 `episode.addedAt:desc` is a show section's *Last Episode Date Added*, which on PMS 1.43.4 moved a show to the top when an episode was added; a film section answers it as its own `addedAt:desc`, so one sort serves both and a listing needs no section type.
-Sort and its four options and the Collection and Playlist filters each carry a `meaning`, so the app words them in the viewer's language; the English `name` beside it is what an app from before shows. A list stays as the server names it.
+Sort and its four options and the Collection and Playlist filters each carry a `meaning`, so the app words them in the viewer's language; the English `name` beside it is what an app from before shows. A list stays as the server names it. The Collections and Playlists categories carry a `meaning` too, so Browse names them in the viewer's language; a library keeps the server's name.
 `/library/sections/{key}/sorts` lists what a section takes.
 
 ## Collections and playlists (2026-11-26)

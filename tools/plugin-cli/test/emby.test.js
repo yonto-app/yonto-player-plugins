@@ -36,8 +36,8 @@ test('only movie and tv show libraries become categories, with the server\'s col
 
   assert.deepEqual(categories.map((c) => c.id), [MOVIES, SHOWS, 'collections', 'playlists']);
   assert.deepEqual(categories.slice(2), [
-    { id: 'collections', name: 'Collections', home: false },
-    { id: 'playlists', name: 'Playlists', home: false },
+    { id: 'collections', name: 'Collections', meaning: 'collections', home: false },
+    { id: 'playlists', name: 'Playlists', meaning: 'playlists', home: false },
   ]);
 });
 
@@ -103,7 +103,7 @@ test('a series plays each episode as a track redeemed directly, with the token i
   const stream = await engine.call('getStream', ['13']);
   // The source's own id, never the item's, which Emby answers 400 to.
   assert.equal(stream.url, `${RECORDED.serverUrl}/emby/Videos/13/stream?Static=true&MediaSourceId=mediasource_13`);
-  assert.deepEqual(stream.headers, { 'X-Emby-Token': RECORDED.apiKey });
+  assert.deepEqual(stream.headers, { 'X-Emby-Token': RECORDED.apiKey, 'User-Agent': 'Yonto Player/0.1.0' });
 
   for (const request of requests) {
     assert.equal(request.requestHeaders['X-Emby-Token'], RECORDED.apiKey);
@@ -280,7 +280,7 @@ test('an episode with no picture names its file as stored for a frame, and one w
   assert.ok(two.preview.url.endsWith('/emby/Videos/13/stream?Static=true'), two.preview.url);
   assert.equal(two.preview.mimeType, 'video/x-matroska');
   assert.equal(two.preview.version, '2026-01-02T03:04:05.0000000Z');
-  assert.ok(Object.keys(two.preview.headers).length > 0, 'it carries the server login, as a stream does');
+  assert.deepEqual(Object.keys(two.preview.headers).sort(), ['User-Agent', 'X-Emby-Token'], 'it carries the server login and who is asking, as a stream does');
   assert.ok(!two.preview.url.includes('api_key'), 'and never in its address');
   assert.ok(three.about.still.includes('/Items/14/Images/Chapter/1?tag=c1'), 'the first chapter image from 3 minutes to 35% in');
   assert.equal(three.preview, undefined);
@@ -376,6 +376,47 @@ test('a refusal kept before the client header changed does not stop the next att
   assert.equal(transport.logins(), 1);
 });
 
+test('a refusal kept under the client values before the User-Agent was sent is worth one more attempt', async () => {
+  const transport = scripted({ 'POST AuthenticateByName': loginOk, 'GET Views': viewsOk });
+  const storeDir = scratchDir('lp-emby-kept-agent-');
+  const password = createHash('sha256').update(withPassword.password).digest('hex');
+  const client = `${TV.name} ${TV.version} ${TV.platform}`;
+  await createStore({ dir: storeDir }).set('refused', [{ server: SERVER, username: 'demo', password, client }]);
+
+  await hostFor(withPassword, transport, storeDir, TV).engine.call('getCategories', []);
+
+  assert.equal(transport.logins(), 1);
+});
+
+// A right password on a disabled account or a device the account may not use is 403 on Emby 4.10.3, as is an app a
+// proxy in front filters out.
+test('a sign-in refused with 403 does not blame the password, and the next call asks again', async () => {
+  const forbidden = { status: 403, headers: {}, bodyBase64: Buffer.from('You\'ve not been granted access to connect from this device.').toString('base64') };
+  const transport = scripted({ 'POST AuthenticateByName': forbidden });
+  const { engine, logs } = hostFor(withPassword, transport);
+
+  for (let i = 0; i < 2; i++) {
+    await assert.rejects(() => engine.call('getCategories', []), (error) => {
+      assert.equal(error.code, Code.UNAUTHENTICATED);
+      assert.match(error.message, /other than the password/);
+      assert.equal(error.serverSaid, 'You\'ve not been granted access to connect from this device.');
+      return true;
+    });
+  }
+  assert.equal(transport.logins(), 2);
+  assert.ok(logs.some((line) => line.message === 'logging in got HTTP 403'), JSON.stringify(logs));
+});
+
+test('every call names the app and its version as its User-Agent, as Emby\'s other clients do', async () => {
+  const transport = scripted({ 'POST AuthenticateByName': loginOk, 'GET Views': viewsOk });
+  const { engine } = hostFor(withPassword, transport, undefined, TV);
+
+  await engine.call('getCategories', []);
+
+  assert.ok(transport.sent.length > 1);
+  for (const call of transport.sent) assert.equal(call.headers['User-Agent'], 'Yonto Player/5.7.1', call.url);
+});
+
 test('an address typed with /emby on the end is not given a second one', async () => {
   const transport = scripted({ 'GET Views': viewsOk });
 
@@ -425,7 +466,7 @@ test('an episode played after its session was revoked carries the token the retr
   const stream = await hostFor(withPassword, transport).engine.call('getStream', ['13']);
 
   assert.equal(logins, 2);
-  assert.deepEqual(stream.headers, { 'X-Emby-Token': 'token-2' });
+  assert.deepEqual(stream.headers, { 'X-Emby-Token': 'token-2', 'User-Agent': 'Yonto Player/0.1.0' });
 });
 
 // The listing's 401 for the old token lands after the other call has renewed it; forgetting
@@ -821,7 +862,7 @@ test('with what the device plays, the server is asked, and a stream it converts 
   assert.equal(asked.url, `${SERVER}/emby/Items/9/PlaybackInfo?UserId=dashboard-user`);
   assert.equal(stream.url, `${SERVER}/emby/videos/9/master.m3u8?DeviceId=d&MediaSourceId=mediasource_9&PlaySessionId=server-play-session&VideoCodec=h264&TranscodeReasons=VideoResolutionNotSupported`);
   assert.equal(stream.mimeType, 'application/x-mpegURL');
-  assert.deepEqual(stream.headers, { 'X-Emby-Token': 'dashboard-key' });
+  assert.deepEqual(stream.headers, { 'X-Emby-Token': 'dashboard-key', 'User-Agent': 'Yonto Player/0.1.0' });
   assert.deepEqual(JSON.parse(stream.session), { playSessionId: 'server-play-session', mediaSourceId: 'mediasource_9', playMethod: 'Transcode' });
   // A conversion's HLS carries no subtitle track, so the one inside the file is offered as a file too.
   assert.deepEqual(stream.subtitles.map((s) => s.url), [

@@ -112,6 +112,10 @@ const BOOTSTRAP = `
 // one could hand the host a value it would read as something else.
 const stringify = JSON.stringify;
 const parse = JSON.parse;
+const apply = Reflect.apply;
+const slice = String.prototype.slice;
+// What the realm carries of a refusal's serverSaid, as the device's failure envelope does (ServerWords.MAX_CARRIED_CHARS).
+const MAX_SERVER_SAID = 4096;
 const text = String;
 const finite = Number.isFinite;
 
@@ -282,8 +286,12 @@ globalThis.yonto = {
   partial(reason) { raw.__host_partial(typeof reason === 'string' ? reason : ''); },
   error: {
     notFound: (id) => Object.assign(new Error('not found: ' + id), { code: 'NOT_FOUND' }),
-    unauthenticated: (message, options) =>
-      Object.assign(new Error(message), { code: 'UNAUTHENTICATED' }, options && options.signIn === false ? { signIn: false } : {}),
+    unauthenticated: (message, options) => Object.assign(
+      new Error(message),
+      { code: 'UNAUTHENTICATED' },
+      options && options.signIn === false ? { signIn: false } : {},
+      options && typeof options.serverSaid === 'string' ? { serverSaid: options.serverSaid } : {},
+    ),
     unavailable: (reason) => Object.assign(new Error(reason), { code: 'UNAVAILABLE' }),
     misconfigured: (reason) => Object.assign(new Error(reason), { code: 'MISCONFIGURED' }),
     unreachable: (reason) => Object.assign(new Error(reason), { code: 'UNREACHABLE' }),
@@ -310,8 +318,8 @@ if (raw.__host_sessionLinked) {
 // any setter or getter a module body put there, untimed.
 //
 // A call's thrown value is held here until the engine has read its code, so whether it declines
-// the host's sign-in is read in the realm, as the device's failure envelope reads it, and a
-// getter or a Proxy answers the same on both hosts.
+// the host's sign-in, and the server's words it carries, are read in the realm, as the device's failure envelope reads
+// them, and a getter or a Proxy answers the same on both hosts.
 let plugin;
 const thrown = Object.create(null);
 globalThis.__yontoInvoke = async (method, argsJson, call) => {
@@ -328,10 +336,13 @@ globalThis.__yontoInvoke = async (method, argsJson, call) => {
   }
   return stringify({ ok: true, value });
 };
-globalThis.__yontoDeclined = (call, read) => {
+globalThis.__yontoRefusal = (call, read) => {
   const error = thrown[call];
   delete thrown[call];
-  return read && error !== null && error !== undefined && error.signIn === false;
+  if (!read || error === null || error === undefined) return stringify({ declined: false });
+  const declined = error.signIn === false;
+  const said = error.serverSaid;
+  return stringify({ declined, serverSaid: typeof said === 'string' ? apply(slice, said, [0, MAX_SERVER_SAID]) : undefined });
 };
 globalThis.__yontoExports = () => stringify(Object.keys(plugin.default));
 return (namespace) => { plugin = namespace; };
@@ -983,7 +994,7 @@ export function createEngine({
     const stack = redact(authors(cause?.stack ?? ''));
     if (!stands(cause?.code)) return new PluginError(Code.METHOD_THREW, `${method} threw: ${message}`, { method, stack });
     const error = new PluginError(cause.code, message, { method, stack });
-    // The one thing a plugin may say beside its code, read in the realm by [withSignIn].
+    // What a plugin may say beside its code, read in the realm by [withRefusal].
     if (cause.code === Code.UNAUTHENTICATED) error.signIn = true;
     return error;
   }
@@ -1052,21 +1063,24 @@ export function createEngine({
   }
 
   /**
-   * [error] as the realm reads its thrown value's `signIn`, which only an UNAUTHENTICATED is asked
+   * [error] as the realm reads its thrown value's `signIn` and `serverSaid`, which only an UNAUTHENTICATED is asked
    * for: a getter that throws makes the call the plugin's own failure, as on the device. The
    * value is let go either way.
    */
-  function withSignIn({ vm, timed, dumpThrown }, call, error, method) {
+  function withRefusal({ vm, timed, dumpThrown }, call, error, method) {
     const read = error.code === Code.UNAUTHENTICATED;
     let asked;
     try {
-      asked = timed(() => vm.evalCode(`__yontoDeclined(${call}, ${read})`, 'yonto:call'));
+      asked = timed(() => vm.evalCode(`__yontoRefusal(${call}, ${read})`, 'yonto:call'));
     } catch {
       return error;
     }
     if (asked.error) return asPluginError(dumpThrown(asked.error), method);
-    if (read && vm.dump(asked.value) === true) error.signIn = false;
+    const { declined, serverSaid } = JSON.parse(vm.dump(asked.value));
     asked.value.dispose();
+    if (!read) return error;
+    if (declined) error.signIn = false;
+    if (typeof serverSaid === 'string') error.serverSaid = redact(serverSaid);
     return error;
   }
 
@@ -1089,7 +1103,7 @@ export function createEngine({
     pump();
 
     const settled = await settling;
-    if ('thrown' in settled) throw withSignIn(engine, call, asPluginError(settled.thrown, method), method);
+    if ('thrown' in settled) throw withRefusal(engine, call, asPluginError(settled.thrown, method), method);
     const envelope = vm.typeof(settled.value) === 'string' ? vm.getString(settled.value) : undefined;
     settled.value.dispose();
     return answerOf(envelope, method);

@@ -33,12 +33,16 @@ One trap setting that server up through its API: a library made with `POST /Libr
   So no `X-Emby-Authorization` is sent, and the token stays in `X-Emby-Token`, the one value Emby's apps put in the address that this plugin keeps out of it.
   They leave out `X-Emby-Language`, which Emby's apps add from the viewer's language, since a plugin is not told it.
   The device id keeps its `lantern-` prefix, so a viewer's server keeps the row it has.
+- **Every call names the app as its User-Agent**, `Yonto Player/<version>`, and so do a stream's and a preview's headers (artwork is unsigned, so the image loader's own User-Agent goes there), as Emby's other clients do (Infuse sends `Infuse-Direct/7.7`, Emby for Kodi `Emby for Kodi Next Gen/<version>`), where it used to go out as the HTTP library's default (`okhttp/…` on Android, `undici` in the CLI). A proxy in front of a rented server can filter on it (MediaWarp's ClientFilter matches the User-Agent and answers 403), and now it can let Yonto Player in by name.
+- **The login's body is JSON `{Username, Pw}`.** Emby's own web app posts the same two fields form-encoded to `Users/authenticatebyname`, and Emby for Kodi Next Gen posts JSON; Emby 4.10.3 takes either, and the path in either case, so neither was changed.
+- **Only a 401 at sign-in is the password.** Emby 4.10.3 answers 401 `Invalid username or password. Please try again.` to a wrong password or an unknown user, and 403 to a right password on a disabled account (`Your account has been disabled.…`) or on a device the account may not use (*Enable access from all devices* off: `You've not been granted access to connect from this device.…`); a proxy filtering apps answers 403 too. So a 403 says *The server refused this sign-in for a reason other than the password*, is not kept as a refused credential, and the next call asks again. A device refused that way is not added to the server's Devices, so its owner cannot tick it there until the account is let in from all devices. Turning off the account's remote access did not refuse a sign-in from the Docker host's address (checked 2026-12-19).
+- **Every refusal hands the body over as `serverSaid`**, so the app quotes a proxy's 设备超限 or Emby's own sentence after ours; the host decides what of it is shown.
 - **Every later call** carries `X-Emby-Token`. `Authorization: Emby Token="…"` and `MediaBrowser Token="…"` work as well; the opposite of Jellyfin 12, which answers 401 to `X-Emby-Token`.
   No token, a wrong one, or one whose session was signed out answers 401 (`Access token is invalid or expired.`).
 - **An API key** (Dashboard > Advanced > Security, or `POST /Auth/Keys`) goes in the same header and reads `/Users/{id}/Views` like a login's token.
 - **Signing in again with the same device id hands back the same token**, rather than replacing the session as Jellyfin does.
 - **Six wrong passwords in a row did not lock a default non-admin account**, and the right one still worked after them. The refused-credential fingerprint stays anyway: it costs nothing, and a server can be set up to lock.
-  It names the app's name, version and platform the password was sent as, besides Jellyfin's fields, so a refusal kept by an older app, or before #4506's client values, is worth one more attempt (a server or a proxy in front of it may have let us in since).
+  It names how the password was sent, the User-Agent and the platform, as Jellyfin's does, so a refusal kept by an older app, or before #4506's client values or #4483's User-Agent, is worth one more attempt (a server or a proxy in front of it may have let us in since).
 - **The `/emby` prefix is not required on 4.10**: bare paths answer the same. Every call uses it anyway, because it is what the spec's server URL says, and a viewer who typed an address ending in `/emby` has that stripped rather than doubled.
 - **No `getRecommendations`.** A server has no featured list of its own, and its best-rated ten stood in for one, the same banner for good; Home mixes one out of the shelves instead, as it does for Jellyfin and Plex.
 - **A listing leaves out `ProductionYear`, `OfficialRating` and `CommunityRating` unless `Fields` names them.** The last is where Emby differs from Jellyfin, which sends it unasked; nothing here asks for it now. A detail call returns everything whether asked or not; `Fields` is sent there anyway.
@@ -74,7 +78,7 @@ A server that gives no answer is `unreachable` (contract 16); every status is an
 ## The latest first (2026-10-29)
 
 A Home shelf is a library's first page with no filters, so a listing is the latest first, and the Sort group (Recently added, Title, Year, Rating) opens on that.
-Type, Genre, Year and Sort, Type's two options, Sort's four and the Collection and Playlist filters each carry a `meaning`, so the app words them in the viewer's language; the English `name` beside it is what an app from before shows. A genre, a year and a list stay as the server names them.
+Type, Genre, Year and Sort, Type's two options, Sort's four and the Collection and Playlist filters each carry a `meaning`, so the app words them in the viewer's language; the English `name` beside it is what an app from before shows. A genre, a year and a list stay as the server names them. The Collections and Playlists categories carry a `meaning` too, so Browse names them in the viewer's language; a library keeps the server's name.
 On 4.10.0.40 `DateLastContentAdded` moved a series to the top when an episode was added and dated a film as `DateCreated` does; `SortOrder` takes one direction per key.
 An unknown `SortBy` is an error, not a fallback.
 
@@ -175,6 +179,7 @@ Not seen: 115 itself, or whether it refuses OkHttp's User-Agent.
 - ~~Direct play only: no `PlaybackInfo` negotiation and no transcode. A file the box cannot decode fails in the player.~~ The server decides since 1.5.0 (*What the device plays*).
 - No Emby Connect sign-in: its service is not in the server's spec, and it would hand back addresses nobody typed.
 - An `http://` address with no port is tried as typed and then on 8096, Emby's default HTTP port as it is Jellyfin's, by `GET /emby/System/Info/Public`, which answers without a sign-in (the tutorial servers' `servers.sh` waits on it, unsigned); `plugins/jellyfin/AGENTS.md`'s *An address with no port* is the design, and this plugin repeats it.
+- A server that answers from another address (`http` sent on to `https`, a path put in front) is followed by the plugin itself and used from then on, as `plugins/jellyfin/AGENTS.md`'s *A server that answers from another address* says. Followed by the host, the sign-in went on as a GET with no body, and Emby 4.10.3 answers `GET /emby/Users/AuthenticateByName` 401 `Access token is invalid or expired.`, so the right password read as the wrong one.
 
 ## Fixtures
 

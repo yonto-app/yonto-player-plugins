@@ -50,6 +50,13 @@ source, such as whichever of the viewer's playlists changed last. Where a source
 other category the app makes shelves of them all the same, since Home would be empty.
 An older app drops the key and makes a shelf.
 
+`meaning` is optional (contract 38). It says what the category is, where it is one the app
+words itself in the viewer's language: `collections` (the server's collections) or
+`playlists` (its playlists). The app shows its own word for one it knows and `name` for the
+rest, so `name` is always sent, in the source's own language: it is what an older app shows,
+and what a newer app shows for a meaning it does not know. The CLI refuses a meaning outside
+this list, and the app ignores one. A category the server names, such as a library, sends none.
+
 ### `GET /v1/categories/{categoryId}/filters`
 
 Optional. The ways a listing of this category can be narrowed, in the order
@@ -500,6 +507,19 @@ as failed rather than as needing the login. Only `false` declines; anything else
 the offer as before, so a plugin can decline the sign-in and never add one. The plugin is the one
 reader that knows what it refused, which is why the host does not guess it from the servers the
 call reached.
+
+**`unauthenticated(message, { serverSaid })` hands over the server's own words.** Many servers
+say why they refused in the body (设备超限, 账号已锁定, a client the server's group allows), and
+`serverSaid` is that body as the server sent it, beside the plugin's own sentence rather than in
+place of it: pass the response's text and leave the reading to the host. The app shows the
+plugin's sentence, then the server's words quoted after it, and shows them only when they are
+plain text, or a JSON object's `message` (`msg`, `error_description`, `error` or `detail`, at the
+top or one level down), cut to 120 characters, with a URL in them kept to its scheme and host;
+an HTML page, a stack trace, words repeating one of the source's `secret` fields or anything
+else shows nothing, so a plugin need not sort its bodies. Hand-built, it is `serverSaid` on a
+`{ code: 'UNAUTHENTICATED' }`. Only a string counts, the host reads the first 4096 characters,
+redacts it as it does a message, and drops it on any other code. It combines with
+`signIn: false`.
 
 **`unreachable` is the plugin's word, and arrived in contract version 16.**
 `yonto.error.unreachable(reason)` says the server this source reads did not
@@ -1764,7 +1784,11 @@ went, and emptying the namespace would take another profile's work with it.
 What this costs is two profiles of one plugin re-deriving something genuinely shared. That
 is one extra fetch, and no more than that, because everything in the store is a cache a
 plugin can rebuild. Which is also what lets a host empty it whenever it needs to: Settings'
-Clear cache does, and so does deleting the source it belonged to.
+Clear cache does, deleting the source it belonged to does, and so does saving that source
+again, changed or not, while its last check found it refused, since that save is the viewer
+asking it afresh: a refusal a plugin kept there would otherwise outlive a server that has
+since let the account in. A save leaves the source's cache as it
+is, and a source that answers keeps its store.
 
 So a plugin may keep a credential of its own here — it dies with the source that carried
 it — but it should not need to, and it must not keep a *viewer's* session here: the store
@@ -2576,7 +2600,7 @@ earlier version may call `lantern` and would die at its first call, so every hos
 manifest declaring less than 21 (`oldest` in `contract-versions.json`) rather than run it, and
 every plugin declares 21. The versions above say when each piece of surface arrived; a plugin
 declares one of them again only once it needs something that arrived after 21 (version 22's `live`,
-version 23's play state and `subtitles`, version 24's `segments`, version 25's `episode`, version 26's `session` and version 27's `video` are result fields a plugin may send without declaring them, version 28's `noSearch` is the first code since, version 29's `yonto.cache` the first host functions, and version 30's `home`, version 31's `credits`, version 32's `audio` and `video.codec`, version 33's `about`, version 34's `preview` and version 35's `meaning` result fields again).
+version 23's play state and `subtitles`, version 24's `segments`, version 25's `episode`, version 26's `session` and version 27's `video` are result fields a plugin may send without declaring them, version 28's `noSearch` is the first code since, version 29's `yonto.cache` the first host functions, and version 30's `home`, version 31's `credits`, version 32's `audio` and `video.codec`, version 33's `about`, version 34's `preview`, version 35's `meaning` and version 38's category `meaning` result fields again).
 
 **Version 22** added `live` on a stream: a stream with no end, a television channel.
 A host never saves a place in one or marks it finished, draws no timeline or speed, and starts it
@@ -2650,6 +2674,10 @@ An older app installs no plugin declaring it and keeps the release it has.
 It is a manifest fact recorded as `parallelCalls`, so `lint` accepts a declaration of exactly 37 from a plugin that declares more than one and requires none.
 An older app drops it and runs every call alone, so a plugin that declares it may keep declaring the version it needs otherwise and keep its older users.
 
+**Version 38** added a category's `meaning`, which the app words in the viewer's language, as described under `GET /v1/categories`.
+It is a result field, recorded as `getCategories.meaning`, so `lint` accepts a declaration of exactly 38 from any plugin and requires none.
+An older app drops it and shows the category's `name`, so a plugin that sends it may declare 23 and keep its older users.
+
 **Without a version of its own**: `yonto.fetch` hands over at most 16 MB of a body,
 refusing more as `RESPONSE_TOO_LARGE`, and `bodyBase64` is asked of the host when first read. Nothing a plugin writes can need either, so a version would gate
 nothing: a plugin names `RESPONSE_TOO_LARGE` only to compare against it, which places no floor,
@@ -2665,6 +2693,8 @@ would gate nothing.
 `unauthenticated`'s `{ signIn: false }` is versionless the same way: an
 older app ignores the option and offers the sign-in for that refusal, as it did for every
 refusal, and the plugin runs on it exactly as before, so a version would gate nothing.
+Its `{ serverSaid }` is versionless the same way: an older app
+ignores the option and shows the plugin's sentence alone.
 
 Everything else has been there since version 1.
 

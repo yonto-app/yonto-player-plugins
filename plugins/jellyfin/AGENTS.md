@@ -28,6 +28,9 @@ A poster and a stream are fetched by the image loader and the player, neither of
 
 This is the second time this file's assertions were the thing keeping a bug alive: `JsJellyfinPluginAdapterTest` pinned `X-Emby-Token` and `api_key=`, so a plugin that could not log in to any current server had a green suite. A fixture answers whatever it is asked; only a live server can say whether a request is one a server accepts.
 
+**The login says who is asking as Jellyfin's own SDK writes it**: `Authorization: MediaBrowser Client="…", Device="…", DeviceId="…", Version="…"`, each value percent-encoded with `encodeURIComponent`, as `getAuthorizationHeader` in jellyfin-sdk-typescript (what jellyfin-web uses) writes it; jellyfin-sdk-kotlin's `AuthorizationHeaderBuilder` encodes the same way. The values are `yonto.app()`'s name, platform and version and the device id, so Dashboard > Devices shows `Yonto Player` on `Android TV`, `Windows` and the rest with the app's real version, where every install used to say *Android TV* and *1.0*. Jellyfin 12.4 reads the encoded values back as typed (checked in Docker on 2026-12-19). That is why the plugin declares contract 36.
+Every call also sends `User-Agent: Yonto Player/<version>`, as Jellyfin's other clients name themselves, and so do a stream's and a preview's headers, so a proxy that filters on it can let Yonto Player in by name rather than seeing the HTTP library's default. Artwork goes out with the image loader's browser User-Agent whatever the plugin signs, since both image paths set theirs before the signed headers and keep it.
+
 `configSchema` declares `serverUrl` (type `url`), `username`, `password`, `apiKey` and `userId`, and only the first is required.
 A Jellyfin source is a `SourceConfig.Plugin`, and the editor draws its form from the schema above (`SourceEditorScreen`).
 
@@ -44,6 +47,9 @@ Jellyfin disables an ordinary account after three failed attempts, recoverable o
 The two adapters' calls take turns, so the first refusal is stored before the other adapter's call starts; before that, saving a wrong password sent it twice at once.
 So a refusal stores a fingerprint under `refused` and every later attempt with the same one is refused locally.
 The fingerprint hashes the password (`yonto.crypto.sha256`), so what is stored cannot be replayed, and editing the server, the username or the password is a different credential and worth one more attempt.
+It also names how the login is sent, `LOGIN_SHAPE`, a constant changed only when what the login sends changes, so a refusal kept before the login said the real platform and version is worth one more attempt, and an app update alone is not: two updates would otherwise spend the other two of Jellyfin's three attempts on a password already refused. Emby's fingerprint names the app's version instead, since a default Emby account does not lock.
+**Only a 401 is stored.** Jellyfin 12.4 answers 403 to a right password on a disabled account or on a device the account may not use, and a proxy in front of a server answers 403 to an app it filters out, so a 403 says *The server refused this sign-in for a reason other than the password*, is not stored, and the next call asks again.
+Every refusal hands its body over as `serverSaid`, for the app to quote after our sentence, except Jellyfin's own `Error processing request.`, which says nothing.
 The last refused fingerprint is kept for each of the ten latest server-and-username pairs, not one in all, so a viewer going back and forth between two addresses or two usernames does not spend an attempt each time.
 One per pair rather than a list per pair, so a right password refused for another reason (a lockout the administrator then lifts) is let go by the next attempt on that account, as it was with one slot.
 The cost is also the one slot's: alternating two wrong passwords on the same account spends an attempt on each switch.
@@ -71,13 +77,23 @@ A bare `192.168.1.20` was saved as `http://192.168.1.20`, which is port 80, wher
 The manifest's `defaultPort` now has the form save it as `http://192.168.1.20:8096`, but an `http://` typed with no port, a source saved before that, and an older app still save it without one; a name typed bare is saved as `https://name`, which this fallback leaves alone.
 So an `http://` address with no port is tried as typed and on Jellyfin's own port, 8096, path kept, the way the server's own apps do: both are asked `GET /System/Info/Public` (no sign-in needed) at once, and the first in that order to answer with a JSON object carrying a string `Id` is used, so a router's page or another service on port 80 is passed over.
 That is `reach()`, awaited before the login and before every `get()`; `url()` builds on `base()`, so images and streams carry the address that answered.
+The probe follows a redirect, and the address is where the answer came from (`answeringBase()`).
 The answer is kept in `yonto.store` under `address` with the address typed beside it, so later calls and runtimes do not look again, and a `REQUEST_FAILED` forgets it so the next call does (`send()`).
 When neither answers, the call fails with the typed address's own failure, the network message, and asks nothing more: a host that drops packets takes a connect timeout (15 s on the TV) per request against a 20 s call budget, so asking one after another, or asking the typed address again, ended the call as a timeout instead.
 When the typed address answered with something else and 8096 did not answer, the call goes on to the typed address and fails as it always did, with *not the media server*.
-An address with a port, or with `https://`, is the viewer's choice and is never tried elsewhere; an `https://` one is never tried over plain http.
+An address with a port, or with `https://`, is the viewer's choice and is never tried on another port; an `https://` one is never tried over plain http.
 The host's allowlist and the private-address floor read the host alone, so the other port needs nothing from them.
 The session and the refused-credential fingerprint stay tied to the address as typed.
 Emby does the same, and `tools/plugin-cli/test/default-port.test.js` holds both.
+
+## A server that answers from another address
+
+A server behind nginx's `return 301 https://…`, Cloudflare's *Always Use HTTPS* or a path put in front (`/media`) answers every request with a redirect.
+The host follows one as browsers do, so a sign-in answered 301 or 302 went on as a GET with no body, Jellyfin answered that 401, and the right password read as the wrong one and was kept as refused; a hop to another origin also leaves the plugin's headers behind, the token with them.
+So every API call goes through `call()`, which asks with `redirect: 'manual'` and, when the `Location` is the same path under another base on the same host, takes that base for `base()`, keeps it under `address` as above, and asks there again, the POST and its body kept.
+Up to five moves a call; a redirect to another host (which the host would refuse, the viewer having named only this one), or to an address that is not the same path, is followed by the host as before.
+One from `https` down to `http` is not followed at all, by the plugin or the host: the redirect is the answer, as a server error, since a 307 or 308 would have the host send the password in the clear.
+A server that does not redirect costs nothing extra. Emby does the same, and `tools/plugin-cli/test/moved-server.test.js` holds both.
 
 ## Endpoints
 
@@ -100,7 +116,7 @@ The Kotlin interface's default probes `getCategories()`, which is exactly what a
 ## The latest first (2026-10-29)
 
 A Home shelf is a library's first page with no filters, so a listing is the latest first, and the Sort group (Recently added, Title, Year, Rating) opens on that.
-Type, Genre, Year and Sort, Type's two options, Sort's four and the Collection and Playlist filters each carry a `meaning`, so the app words them in the viewer's language; the English `name` beside it is what an app from before shows. A genre, a year and a list stay as the server names them.
+Type, Genre, Year and Sort, Type's two options, Sort's four and the Collection and Playlist filters each carry a `meaning`, so the app words them in the viewer's language; the English `name` beside it is what an app from before shows. A genre, a year and a list stay as the server names them. The Collections and Playlists categories carry a `meaning` too, so Browse names them in the viewer's language; a library keeps the server's name.
 `DateLastContentAdded` is `DateLastMediaAdded`, which a film never has, hence `,DateCreated` after it.
 Jellyfin sets a series' `DateLastMediaAdded` when the series is first added and never again: on 10.10.7 a third episode left it where it was, while the server's own `Items/Latest` put the series first (a known gap, features.jellyfin.org posts/3236).
 So the latest first page reads the library's 200 newest episodes (`IsMissing=false`, since a placeholder for a missing episode is no arrival), takes their first 40 series in that order (an `Ids` list a server's request line holds), asks for those with the listing's own type, genre and year so a filter still holds, and puts them ahead of the rest; a lead that fails is dropped and the page is the server's order. A film library is asked too, since a listing does not know its library's type, and answers with nothing; `Items/Latest` itself answers a bare array and an episode where a series had one new, which is why it is not read.

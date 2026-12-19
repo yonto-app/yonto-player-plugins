@@ -49,6 +49,7 @@
     "getMediaDetail.preview": 34,
     "getFilters.meaning": 35,
     "yonto.app": 36,
-    "parallelCalls": 37
+    "parallelCalls": 37,
+    "getCategories.meaning": 38
   }
 }

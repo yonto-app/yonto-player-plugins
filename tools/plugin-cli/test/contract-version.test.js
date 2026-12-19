@@ -35,12 +35,13 @@ test('what each shipped plugin needs is what its own surface says, not what it d
   // (#133), and it asks the host what to call itself to a server, because a plugin has
   // nowhere of its own to keep that (#134). Version 23 adds the three methods that read and
   // write the server's play state, and an episode is a track its `getStream` redeems (#2000).
+  // Version 36 is `yonto.app()`, the platform and version its login says (#4507).
   // The scrapers' half is `private/scrapers.test.js`.
   assert.deepEqual(
     only(await contractVersionOf(sourceOf('jellyfin'))).sort(),
     [
       'getContinueWatching', 'getImageHeaders', 'getStream', 'onImageHeadersRefused', 'reportPlayback', 'setPlayed',
-      'yonto.error.misconfigured', 'yonto.installId',
+      'yonto.app', 'yonto.error.misconfigured', 'yonto.installId',
     ],
   );
 });
@@ -573,14 +574,17 @@ test('a plugin that may answer with a result field is justified in declaring its
     'demo-plugin.js': 'export default { async getCategories() { return []; } };',
   });
 
-  const home = { name: RESULT_FIELDS.CATEGORY_HOME, version: 30 };
+  const categories = [
+    { name: RESULT_FIELDS.CATEGORY_HOME, version: 30 },
+    { name: RESULT_FIELDS.CATEGORY_MEANING, version: 38 },
+  ];
   assert.deepEqual(withFilters.mayAnswerWith, [
     { name: RESULT_FIELDS.FILTER_INIT, version: RECORD.since[RESULT_FIELDS.FILTER_INIT] },
     { name: RESULT_FIELDS.FILTER_MEANING, version: 35 },
-    home,
+    ...categories,
   ]);
   assert.equal(withFilters.required, 1, 'may is not must: an older app still runs it');
-  assert.deepEqual(without.mayAnswerWith, [home]);
+  assert.deepEqual(without.mayAnswerWith, categories);
 });
 
 // `live` (22) and the play state and subtitles (23) are on what getMediaDetail answers with, so any

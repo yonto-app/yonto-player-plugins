@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "emby",
   "name": "Emby",
-  "version": "1.19.1",
+  "version": "1.19.5",
   "contractVersion": 36,
   "description": "An Emby media server, reached with an ordinary login or with a server-generated API key. Not affiliated with Emby.",
   "probeQuery": "pattern",
@@ -210,6 +210,17 @@
       "ko": "설정에서 소스를 편집해 사용자 이름과 비밀번호를 확인하세요.",
       "ru": "Проверьте имя пользователя и пароль, изменив источник в настройках."
     },
+    "The server refused this sign-in for a reason other than the password. Ask whoever runs it to let this account in from Yonto Player.": {
+      "zh": "服务器拒绝了这次登录，原因与密码无关。请联系服务器管理员，允许此账户从杨桃播放器登录。",
+      "zh-Hant": "伺服器拒絕了這次登入，原因與密碼無關。請聯絡伺服器管理員，允許此帳號從楊桃播放器登入。",
+      "es": "El servidor rechazó el inicio de sesión por un motivo distinto de la contraseña. Pide a quien lo administra que permita esta cuenta en Yonto Player.",
+      "pt": "O servidor recusou o login por um motivo que não é a senha. Peça a quem o administra que permita esta conta no Yonto Player.",
+      "fr": "Le serveur a refusé la connexion pour une autre raison que le mot de passe. Demandez à la personne qui le gère d’autoriser ce compte dans Yonto Player.",
+      "de": "Der Server hat die Anmeldung aus einem anderen Grund als dem Passwort abgelehnt. Bitten Sie die Person, die ihn betreibt, dieses Konto für Yonto Player zuzulassen.",
+      "ja": "サーバーがパスワード以外の理由でサインインを拒否しました。サーバーの管理者に、このアカウントを Yonto Player から使えるようにしてもらってください。",
+      "ko": "서버가 비밀번호가 아닌 다른 이유로 로그인을 거부했습니다. 서버 관리자에게 Yonto Player에서 이 계정을 허용해 달라고 요청하세요.",
+      "ru": "Сервер отклонил вход по причине, не связанной с паролем. Попросите того, кто им управляет, разрешить этой учётной записи вход из Yonto Player."
+    },
     "Check this account's permissions on the server.": {
       "zh": "请在服务器上检查此账户的权限。",
       "zh-Hant": "請在伺服器上檢查此帳號的權限。",
@@ -295,6 +306,8 @@ const NO_USER_ID_MESSAGE =
 const KEY_REFUSED_MESSAGE = 'Check the API key and user ID by editing the source in Settings.';
 const LOGIN_REFUSED_MESSAGE = 'Check the username and password by editing the source in Settings.';
 const ACCOUNT_REFUSED_MESSAGE = "Check this account's permissions on the server.";
+const SIGN_IN_FORBIDDEN_MESSAGE =
+  'The server refused this sign-in for a reason other than the password. Ask whoever runs it to let this account in from Yonto Player.';
 
 const SESSION_KEY = 'session';
 // The last credential the server refused for each of the latest servers and usernames, so a
@@ -313,7 +326,7 @@ function server() {
 const DEFAULT_PORT = '8096';
 const ADDRESS_KEY = 'address';
 
-/** `{ typed, base }`: the saved address and where that server actually answered. */
+/** `{ typed, base }`: the saved address and where that server actually answers. */
 let reached = null;
 let finding = null;
 
@@ -330,24 +343,27 @@ function base() {
 
 async function reach() {
   const typed = server();
-  const fallback = withDefaultPort(typed);
-  if (!fallback || (reached && reached.typed === typed)) return;
-  if (!finding) finding = find(typed, fallback).finally(() => { finding = null; });
+  if (reached && reached.typed === typed) return;
+  if (!finding) finding = find(typed).finally(() => { finding = null; });
   await finding;
 }
 
-async function find(typed, fallback) {
+async function find(typed) {
   const stored = await yonto.store.get(ADDRESS_KEY);
   if (stored && stored.typed === typed) {
     reached = stored;
     return;
   }
+  const fallback = withDefaultPort(typed);
+  if (!fallback) {
+    reached = { typed, base: typed };
+    return;
+  }
   // Both at once, so a host that drops packets costs one connect timeout, not two.
-  const [onTyped, onFallback] = await Promise.allSettled([answersAsEmby(typed), answersAsEmby(fallback)]);
-  for (const [candidate, probe] of [[typed, onTyped], [fallback, onFallback]]) {
+  const [onTyped, onFallback] = await Promise.allSettled([answeringBase(typed), answeringBase(fallback)]);
+  for (const probe of [onTyped, onFallback]) {
     if (probe.status === 'fulfilled' && probe.value) {
-      reached = { typed, base: candidate };
-      await yonto.store.set(ADDRESS_KEY, reached);
+      await settle(probe.value);
       return;
     }
   }
@@ -356,16 +372,50 @@ async function find(typed, fallback) {
   if (onTyped.status === 'rejected') throw onTyped.reason;
 }
 
-/** `/System/Info/Public` needs no sign-in, and only a media server answers it with its id. */
-async function answersAsEmby(candidate) {
-  const response = await send(`${candidate}/emby/System/Info/Public`, { headers: { Accept: 'application/json' } });
-  if (response.status < 200 || response.status >= 300) return false;
+async function settle(at) {
+  reached = { typed: server(), base: at };
+  await yonto.store.set(ADDRESS_KEY, reached);
+}
+
+const PUBLIC_INFO = '/emby/System/Info/Public';
+
+/** Where [candidate] answers as an Emby, redirects followed, or null. `/System/Info/Public` needs no sign-in, and
+ *  only a media server answers it with its id. */
+async function answeringBase(candidate) {
+  const response = await send(`${candidate}${PUBLIC_INFO}`, { headers: { Accept: 'application/json' } });
+  if (response.status < 200 || response.status >= 300) return null;
   try {
     const info = JSON.parse(response.body);
-    return typeof info?.Id === 'string' && info.Id !== '';
+    if (typeof info?.Id !== 'string' || info.Id === '') return null;
   } catch {
-    return false;
+    return null;
   }
+  return movedBase(candidate, PUBLIC_INFO, response.url) || candidate;
+}
+
+const REDIRECTS = [301, 302, 303, 307, 308];
+const MOVES_FOLLOWED = 5;
+
+/**
+ * Where a server answering [path] from [from] at [location] lives now, or null when the address is not the same
+ * route under another base on the same host (another host is not one the viewer named, so the host would refuse it).
+ */
+function movedBase(from, path, location) {
+  const route = path.split('?')[0];
+  const where = (location || '').split(/[?#]/)[0];
+  if (!where.endsWith(route)) return null;
+  const to = where.slice(0, where.length - route.length);
+  if (to === from || hostOf(to) === null || hostOf(to) !== hostOf(from)) return null;
+  return to;
+}
+
+function downgrades(from, location) {
+  return /^https:/i.test(from) && !/^https:/i.test(location || '');
+}
+
+function hostOf(address) {
+  const authority = /^https?:\/\/([^/?#]+)/i.exec(address);
+  return authority ? authority[1].replace(/:\d*$/, '').toLowerCase() : null;
 }
 
 function apiKey() {
@@ -384,6 +434,12 @@ function authHeaders(token) {
   return { 'X-Emby-Token': token };
 }
 
+/** What a stream or a preview is fetched with: the token, and the User-Agent every API call names, so a proxy
+ *  that lets Yonto Player in lets its playback in too. */
+function mediaHeaders(token) {
+  return { ...authHeaders(token), 'User-Agent': userAgent() };
+}
+
 /**
  * Who is asking, field for field as Emby's own apps say it: the values their apiclient appends to every call's
  * address, in this order and form-encoded as `URLSearchParams` writes them. The token stays in its header.
@@ -397,6 +453,12 @@ function clientQuery() {
     ['X-Emby-Client-Version', app.version],
   ];
   return values.map(([name, value]) => `${name}=${formEncoded(value)}`).join('&');
+}
+
+/** The app by name and version, as every Emby client names itself, so a proxy filtering on it can let Yonto Player in. */
+function userAgent() {
+  const app = yonto.app();
+  return `${app.name}/${app.version}`;
 }
 
 /** [value] as `URLSearchParams` writes it, which QuickJS does not have. */
@@ -425,7 +487,7 @@ async function session() {
 async function fingerprint() {
   const hashed = await yonto.crypto.sha256(yonto.config.password || '');
   const app = yonto.app();
-  return { server: server(), username: username(), password: hashed, client: `${app.name} ${app.version} ${app.platform}` };
+  return { server: server(), username: username(), password: hashed, client: `${userAgent()} (${app.platform})` };
 }
 
 function sameAccount(a, b) {
@@ -448,6 +510,12 @@ function logIn() {
   return loggingIn;
 }
 
+/** A refusal's body for the app to quote under our sentence, which it does only where the body is words: Emby says why in
+ *  it (*Your account has been disabled.*), and so do proxies in front of it (*请使用群公告中允许的客户端进行访问*). */
+function saidIn(response) {
+  return { serverSaid: response.body };
+}
+
 async function attemptLogIn() {
   if (!username()) {
     yonto.log('warn', 'no username, no password and no API key are saved for this source');
@@ -461,20 +529,23 @@ async function attemptLogIn() {
   }
 
   await reach();
-  const response = await send(url(['Users', 'AuthenticateByName'], {}), {
+  const response = await call(route(['Users', 'AuthenticateByName'], {}), {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify({ Username: username(), Pw: yonto.config.password || '' }),
   });
-  if (response.status === 401 || response.status === 403) {
+  if (response.status < 200 || response.status >= 300) yonto.log('warn', `logging in got HTTP ${response.status}`);
+  // Emby answers 403 to a right password on a disabled account or a device it does not allow, and a proxy in front
+  // of it to an app it filters out, so only a 401 is the password's.
+  if (response.status === 403) throw yonto.error.unauthenticated(SIGN_IN_FORBIDDEN_MESSAGE, saidIn(response));
+  if (response.status === 401) {
     // One per server and username, so a right password refused for another reason (a lockout)
     // is let go by the next attempt on that account, as it was when there was one slot.
     const others = (await refusals()).filter((r) => !sameAccount(r, credential));
     await yonto.store.set(REFUSED_KEY, [...others, credential].slice(-REFUSALS_KEPT));
-    throw yonto.error.unauthenticated(LOGIN_REFUSED_MESSAGE);
+    throw yonto.error.unauthenticated(LOGIN_REFUSED_MESSAGE, saidIn(response));
   }
   if (response.status < 200 || response.status >= 300) {
-    yonto.log('warn', `logging in got HTTP ${response.status}`);
     throw yonto.error.unavailable(SIGN_IN_FAILED_MESSAGE);
   }
 
@@ -499,19 +570,42 @@ async function forgetSession(refused) {
 }
 
 function url(segments, params) {
+  return `${base()}${route(segments, params)}`;
+}
+
+function route(segments, params) {
   const path = segments.map(encodeURIComponent).join('/');
   const query = Object.keys(params)
     .filter((key) => params[key] !== undefined)
     .map((key) => `${encodeURIComponent(key)}=${encodeURIComponent(params[key])}`)
     .join('&');
-  return `${base()}/emby/${path}${query ? `?${query}` : ''}`;
+  return `/emby/${path}${query ? `?${query}` : ''}`;
 }
 
-/** `yonto.fetch` with [clientQuery], with a server that gave no answer said as `unreachable`, and the address it
+/**
+ * [send] for [path] on the server, following a server that has moved ourselves and going there from then on.
+ * The host's following would turn a sign-in answered 301 or 302 into a GET with no body, which Emby refuses as 401.
+ * A move from `https` down to `http` is not followed at all, by us or the host: a 307 or 308 would send the password
+ * in the clear.
+ */
+async function call(path, init) {
+  for (let moves = 0; ; moves++) {
+    const from = base();
+    const response = await send(`${from}${path}`, { ...init, redirect: 'manual' });
+    if (!REDIRECTS.includes(response.status) || downgrades(from, response.location)) return response;
+    const to = moves < MOVES_FOLLOWED ? movedBase(from, path, response.location) : null;
+    if (!to) return send(`${from}${path}`, init);
+    yonto.log('info', `the server answered from another address (HTTP ${response.status}); using that from now on`);
+    await settle(to);
+  }
+}
+
+/** `yonto.fetch` with [clientQuery] and [userAgent], with a server that gave no answer said as `unreachable`, and the address it
  *  found forgotten so the next call looks again. */
 async function send(address, init) {
   try {
-    return await yonto.fetch(`${address}${address.includes('?') ? '&' : '?'}${clientQuery()}`, init);
+    const headers = { 'User-Agent': userAgent(), ...init.headers };
+    return await yonto.fetch(`${address}${address.includes('?') ? '&' : '?'}${clientQuery()}`, { ...init, headers });
   } catch (error) {
     // The code, never the message, which can name the URL.
     yonto.log('warn', `the request failed: ${error?.code ?? 'no code'}`);
@@ -529,7 +623,7 @@ async function send(address, init) {
 async function request(method, segments, what, params, body, retried) {
   const me = await session();
   await reach();
-  const response = await send(url(resolve(segments, me), resolve(params || {}, me)), {
+  const response = await call(route(resolve(segments, me), resolve(params || {}, me)), {
     method,
     headers: {
       Accept: 'application/json',
@@ -545,7 +639,7 @@ async function request(method, segments, what, params, body, retried) {
       return request(method, segments, what, params, body, true);
     }
     yonto.log('warn', `${what} got HTTP ${response.status}`);
-    throw yonto.error.unauthenticated(apiKey() ? KEY_REFUSED_MESSAGE : ACCOUNT_REFUSED_MESSAGE);
+    throw yonto.error.unauthenticated(apiKey() ? KEY_REFUSED_MESSAGE : ACCOUNT_REFUSED_MESSAGE, saidIn(response));
   }
   if (response.status === 404) throw yonto.error.notFound(what);
   if (response.status < 200 || response.status >= 300) {
@@ -713,7 +807,7 @@ function streamOf(item, token) {
   const stream = {
     url: url(['Videos', item.Id, 'stream'], { Static: 'true', MediaSourceId: source.Id }),
     mimeType: MIME_BY_CONTAINER[container] || MIME_MP4,
-    headers: authHeaders(token),
+    headers: mediaHeaders(token),
   };
   const subtitles = subtitlesOf(item);
   if (subtitles.length > 0) stream.subtitles = subtitles;
@@ -849,7 +943,7 @@ async function hasPremiere() {
   try {
     me = await session();
     if (premiere && premiere.token === me.token) return premiere.registered;
-    response = await send(url(['Registrations', 'premiere'], {}), {
+    response = await call(route(['Registrations', 'premiere'], {}), {
       headers: { Accept: 'application/json', ...authHeaders(me.token) },
     });
   } catch {
@@ -911,7 +1005,7 @@ async function decidedStream(item, device) {
   const stream = {
     url: `${base()}/emby${withoutKey(source.TranscodingUrl)}`,
     mimeType: MIME_HLS,
-    headers: authHeaders(token),
+    headers: mediaHeaders(token),
     session: sessionOf(playSession, source.Id, 'Transcode'),
   };
   const subtitles = subtitlesOf(item, true);
@@ -983,7 +1077,7 @@ function previewOf(episode, token) {
     preview: {
       url: url(['Videos', episode.Id, 'stream'], { Static: 'true' }),
       mimeType: MIME_BY_CONTAINER[String(episode.Container || '').toLowerCase()] || MIME_MP4,
-      headers: authHeaders(token),
+      headers: mediaHeaders(token),
       ...(version && version.length <= 200 ? { version } : {}),
     },
   };
@@ -1145,8 +1239,8 @@ function episodeResume(episode) {
 // Box sets and playlists, as jellyfin-plugin.js has them: a category each after the libraries, in Browse
 // and not on Home, whose one filter names the list, in the server's order.
 const CURATED = new Map([
-  ['collections', { name: 'Collections', type: 'BoxSet', filter: { id: 'collection', name: 'Collection', meaning: 'collection' } }],
-  ['playlists', { name: 'Playlists', type: 'Playlist', filter: { id: 'playlist', name: 'Playlist', meaning: 'playlist' } }],
+  ['collections', { name: 'Collections', meaning: 'collections', type: 'BoxSet', filter: { id: 'collection', name: 'Collection', meaning: 'collection' } }],
+  ['playlists', { name: 'Playlists', meaning: 'playlists', type: 'Playlist', filter: { id: 'playlist', name: 'Playlist', meaning: 'playlist' } }],
 ]);
 // Not `ChildCount`, which the server counts for each list: 10 s over 87 box sets.
 const CURATED_FIELDS = 'DateCreated';
@@ -1199,7 +1293,7 @@ async function curatedCategories() {
     return [];
   }
   return [...CURATED].filter(([, { type }]) => lists.some((list) => list.type === type))
-    .map(([id, { name }]) => ({ id, name, home: false }));
+    .map(([id, { name, meaning }]) => ({ id, name, meaning, home: false }));
 }
 
 // Emby dates no change to a list, so the one made last.
@@ -1282,7 +1376,7 @@ export default {
   // What the server calls itself, which names a source left unnamed; no sign-in needed.
   async getSourceName() {
     await reach();
-    const response = await send(`${base()}/emby/System/Info/Public`, { headers: { Accept: 'application/json' } });
+    const response = await call(PUBLIC_INFO, { headers: { Accept: 'application/json' } });
     if (response.status < 200 || response.status >= 300) return {};
     try {
       const name = JSON.parse(response.body)?.ServerName;

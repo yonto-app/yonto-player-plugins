@@ -113,7 +113,8 @@ export const MANIFEST_FACTS = {
  * and draws the episode's number in place of its still. Its `preview` (contract 34), a copy of the episode's video a
  * frame may be read from with no playback session, is one more: an older app drops it and draws the number.
  * A filter group's or option's `meaning` (contract 35) names one the app words in the viewer's language: an older app
- * drops it and shows the group's own `name`.
+ * drops it and shows the group's own `name`. A category's `meaning` (contract 38) is the same for a category: an older
+ * app drops it and shows the category's own `name`.
  */
 export const RESULT_FIELDS = {
   FILTER_INIT: 'getFilters.init',
@@ -131,6 +132,7 @@ export const RESULT_FIELDS = {
   VIDEO_CODEC: 'getMediaDetail.video.codec',
   ABOUT: 'getMediaDetail.about',
   PREVIEW: 'getMediaDetail.preview',
+  CATEGORY_MEANING: 'getCategories.meaning',
 };
 
 const ajv = new Ajv2020({ allErrors: true, strict: false });

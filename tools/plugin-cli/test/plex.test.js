@@ -50,8 +50,8 @@ test('only movie and show libraries become categories, with the server\'s collec
   assert.deepEqual(categories, [
     { id: '1', name: 'Movies' },
     { id: '2', name: 'TV Shows' },
-    { id: 'collections', name: 'Collections', home: false },
-    { id: 'playlists', name: 'Playlists', home: false },
+    { id: 'collections', name: 'Collections', meaning: 'collections', home: false },
+    { id: 'playlists', name: 'Playlists', meaning: 'playlists', home: false },
   ]);
 });
 

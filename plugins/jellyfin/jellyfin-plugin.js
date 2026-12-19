@@ -3,8 +3,8 @@
   "kind": "content-source",
   "id": "jellyfin",
   "name": "Jellyfin",
-  "version": "1.24.1",
-  "contractVersion": 23,
+  "version": "1.25.3",
+  "contractVersion": 36,
   "description": "A Jellyfin media server, reached with an ordinary login or with a server-generated API key.",
   "probeQuery": "bubble",
   "provides": "source-type",
@@ -199,6 +199,17 @@
       "ko": "설정에서 소스를 편집해 사용자 이름과 비밀번호를 확인하세요.",
       "ru": "Проверьте имя пользователя и пароль, изменив источник в настройках."
     },
+    "The server refused this sign-in for a reason other than the password. Ask whoever runs it to let this account in from Yonto Player.": {
+      "zh": "服务器拒绝了这次登录，原因与密码无关。请联系服务器管理员，允许此账户从杨桃播放器登录。",
+      "zh-Hant": "伺服器拒絕了這次登入，原因與密碼無關。請聯絡伺服器管理員，允許此帳號從楊桃播放器登入。",
+      "es": "El servidor rechazó el inicio de sesión por un motivo distinto de la contraseña. Pide a quien lo administra que permita esta cuenta en Yonto Player.",
+      "pt": "O servidor recusou o login por um motivo que não é a senha. Peça a quem o administra que permita esta conta no Yonto Player.",
+      "fr": "Le serveur a refusé la connexion pour une autre raison que le mot de passe. Demandez à la personne qui le gère d’autoriser ce compte dans Yonto Player.",
+      "de": "Der Server hat die Anmeldung aus einem anderen Grund als dem Passwort abgelehnt. Bitten Sie die Person, die ihn betreibt, dieses Konto für Yonto Player zuzulassen.",
+      "ja": "サーバーがパスワード以外の理由でサインインを拒否しました。サーバーの管理者に、このアカウントを Yonto Player から使えるようにしてもらってください。",
+      "ko": "서버가 비밀번호가 아닌 다른 이유로 로그인을 거부했습니다. 서버 관리자에게 Yonto Player에서 이 계정을 허용해 달라고 요청하세요.",
+      "ru": "Сервер отклонил вход по причине, не связанной с паролем. Попросите того, кто им управляет, разрешить этой учётной записи вход из Yonto Player."
+    },
     "Check this account's permissions on the server.": {
       "zh": "请在服务器上检查此账户的权限。",
       "zh-Hant": "請在伺服器上檢查此帳號的權限。",
@@ -334,6 +345,8 @@ const NO_USER_ID_MESSAGE =
 const KEY_REFUSED_MESSAGE = 'Check the API key and user ID by editing the source in Settings.';
 const LOGIN_REFUSED_MESSAGE = 'Check the username and password by editing the source in Settings.';
 const ACCOUNT_REFUSED_MESSAGE = "Check this account's permissions on the server.";
+const SIGN_IN_FORBIDDEN_MESSAGE =
+  'The server refused this sign-in for a reason other than the password. Ask whoever runs it to let this account in from Yonto Player.';
 
 /** The address as the viewer saved it, which is what a session and a refusal are tied to. */
 function server() {
@@ -342,7 +355,7 @@ function server() {
 
 /** Jellyfin's own port, which its official apps try when an address names none. */
 const DEFAULT_PORT = '8096';
-/** The address that answered as a Jellyfin, so it is looked for once per address typed. */
+/** Where the server answered, on its default port or after it moved, so it is looked for once per address typed. */
 const ADDRESS_KEY = 'address';
 
 /** `{ typed, base }`: the saved address and where that server actually answered. */
@@ -362,32 +375,35 @@ function withDefaultPort(typed) {
   return `http://${parts[1]}:${DEFAULT_PORT}${parts[2]}`;
 }
 
-/** Where requests go: the typed address, or its default port once only that answered. */
+/** Where requests go: the typed address, or where the server answered instead. */
 function base() {
   return reached && reached.typed === server() ? reached.base : server();
 }
 
-/** Settles `base()` for an address typed without a port, the typed one tried first. */
+/** Settles `base()`: the address found before, else the typed one, tried first on its default port when it names none. */
 async function reach() {
   const typed = server();
-  const fallback = withDefaultPort(typed);
-  if (!fallback || (reached && reached.typed === typed)) return;
-  if (!finding) finding = find(typed, fallback).finally(() => { finding = null; });
+  if (reached && reached.typed === typed) return;
+  if (!finding) finding = find(typed).finally(() => { finding = null; });
   await finding;
 }
 
-async function find(typed, fallback) {
+async function find(typed) {
   const stored = await yonto.store.get(ADDRESS_KEY);
   if (stored && stored.typed === typed) {
     reached = stored;
     return;
   }
+  const fallback = withDefaultPort(typed);
+  if (!fallback) {
+    reached = { typed, base: typed };
+    return;
+  }
   // Both at once, so a host that drops packets costs one connect timeout, not two.
-  const [onTyped, onFallback] = await Promise.allSettled([answersAsJellyfin(typed), answersAsJellyfin(fallback)]);
-  for (const [candidate, probe] of [[typed, onTyped], [fallback, onFallback]]) {
+  const [onTyped, onFallback] = await Promise.allSettled([answeringBase(typed), answeringBase(fallback)]);
+  for (const probe of [onTyped, onFallback]) {
     if (probe.status === 'fulfilled' && probe.value) {
-      reached = { typed, base: candidate };
-      await yonto.store.set(ADDRESS_KEY, reached);
+      await settle(probe.value);
       return;
     }
   }
@@ -396,22 +412,74 @@ async function find(typed, fallback) {
   if (onTyped.status === 'rejected') throw onTyped.reason;
 }
 
-/** `/System/Info/Public` needs no sign-in, and only a Jellyfin answers it with its server id. */
-async function answersAsJellyfin(candidate) {
-  const response = await send(`${candidate}/System/Info/Public`, { headers: { Accept: 'application/json' } });
-  if (response.status < 200 || response.status >= 300) return false;
+async function settle(at) {
+  reached = { typed: server(), base: at };
+  await yonto.store.set(ADDRESS_KEY, reached);
+}
+
+const PUBLIC_INFO = '/System/Info/Public';
+
+/** Where [candidate] answers as a Jellyfin, redirects followed, or null. `/System/Info/Public` needs no sign-in, and
+ *  only a Jellyfin answers it with its server id. */
+async function answeringBase(candidate) {
+  const response = await send(`${candidate}${PUBLIC_INFO}`, { headers: { Accept: 'application/json' } });
+  if (response.status < 200 || response.status >= 300) return null;
   try {
     const info = JSON.parse(response.body);
-    return typeof info?.Id === 'string' && info.Id !== '';
+    if (typeof info?.Id !== 'string' || info.Id === '') return null;
   } catch {
-    return false;
+    return null;
+  }
+  return movedBase(candidate, PUBLIC_INFO, response.url) || candidate;
+}
+
+const REDIRECTS = [301, 302, 303, 307, 308];
+const MOVES_FOLLOWED = 5;
+
+/**
+ * Where a server answering [path] from [from] at [location] lives now, or null when the address is not the same
+ * route under another base on the same host (another host is not one the viewer named, so the host would refuse it).
+ */
+function movedBase(from, path, location) {
+  const route = path.split('?')[0];
+  const where = (location || '').split(/[?#]/)[0];
+  if (!where.endsWith(route)) return null;
+  const to = where.slice(0, where.length - route.length);
+  if (to === from || hostOf(to) === null || hostOf(to) !== hostOf(from)) return null;
+  return to;
+}
+
+function downgrades(from, location) {
+  return /^https:/i.test(from) && !/^https:/i.test(location || '');
+}
+
+function hostOf(address) {
+  const authority = /^https?:\/\/([^/?#]+)/i.exec(address);
+  return authority ? authority[1].replace(/:\d*$/, '').toLowerCase() : null;
+}
+
+/**
+ * [send] for [path] on the server, following a server that has moved ourselves and going there from then on.
+ * The host's following would turn a sign-in answered 301 or 302 into a GET with no body, and would leave the token
+ * behind on a hop to another origin, as from `http` to `https`. A move from `https` down to `http` is not followed at
+ * all, by us or the host: a 307 or 308 would send the password in the clear.
+ */
+async function call(path, init) {
+  for (let moves = 0; ; moves++) {
+    const from = base();
+    const response = await send(`${from}${path}`, { ...init, redirect: 'manual' });
+    if (!REDIRECTS.includes(response.status) || downgrades(from, response.location)) return response;
+    const to = moves < MOVES_FOLLOWED ? movedBase(from, path, response.location) : null;
+    if (!to) return send(`${from}${path}`, init);
+    yonto.log('info', `the server answered from another address (HTTP ${response.status}); using that from now on`);
+    await settle(to);
   }
 }
 
-/** `yonto.fetch`, forgetting the address it found when that stops answering, so the next call looks again. */
+/** `yonto.fetch` as [userAgent], forgetting the address it found when that stops answering, so the next call looks again. */
 async function send(address, init) {
   try {
-    return await yonto.fetch(address, init);
+    return await yonto.fetch(address, { ...init, headers: { 'User-Agent': userAgent(), ...init.headers } });
   } catch (error) {
     if (error?.code === 'REQUEST_FAILED' && reached) {
       reached = null;
@@ -453,23 +521,16 @@ const SESSION_KEY = 'session';
 const REFUSED_KEY = 'refused';
 const REFUSALS_KEPT = 10;
 
+// Changed whenever what the login sends changes, and never with the app's version: Jellyfin disables an account after
+// three wrong passwords, so an update must not be one more attempt with a password already refused.
+const LOGIN_SHAPE = 'MediaBrowser header encoded as the SDK writes it, with the app and a User-Agent';
+
 /** One login per runtime however many callers want one. `loadHome` fans out a listing per
  *  category at once, so a revoked token meant one `AuthenticateByName` per category: a row
  *  each in the viewer's device list, a failed attempt each against the lockout, and — since
  *  the server replaces a session per device id — logins invalidating one another, which
  *  reaches some callers as a hard refusal for a session that was merely renewed. */
 let loggingIn = null;
-
-/**
- * How this plugin identifies itself when logging in.
- *
- * Jellyfin records these against the session it hands back, and a viewer sees them in
- * Dashboard > Devices — so they say Yonto Player rather than something anonymous, and the device
- * id is stable so logging in again replaces that session instead of adding another.
- */
-const CLIENT = 'Yonto Player';
-const DEVICE = 'Android TV';
-const CLIENT_VERSION = '1.0';
 
 /** This install's own device id, so `Dashboard > Devices` can tell one box from another.
  *
@@ -503,13 +564,26 @@ function authHeaders(token) {
   return { Authorization: `MediaBrowser Token="${token}"` };
 }
 
-/** What the login itself is authorised by: no token yet, so the client describes itself and
- *  that is the whole of it. */
-async function clientHeader() {
-  return {
-    Authorization:
-      `MediaBrowser Client="${CLIENT}", Device="${DEVICE}", DeviceId="${deviceId()}", Version="${CLIENT_VERSION}"`,
-  };
+/** What a stream or a preview is fetched with: the token, and the User-Agent every API call names, so a proxy
+ *  that lets Yonto Player in lets its playback in too. */
+function mediaHeaders(token) {
+  return { ...authHeaders(token), 'User-Agent': userAgent() };
+}
+
+/** What the login itself is authorised by: no token yet, so the client describes itself, as `yonto.app()` says it is,
+ *  in the order and encoding of Jellyfin's own SDK (`getAuthorizationHeader` in jellyfin-sdk-typescript). Jellyfin shows
+ *  these in Dashboard > Devices, and the device id is stable so logging in again replaces that session. */
+function clientHeader() {
+  const app = yonto.app();
+  const values = [['Client', app.name], ['Device', app.platform], ['DeviceId', deviceId()], ['Version', app.version]];
+  return { Authorization: `MediaBrowser ${values.map(([name, value]) => `${name}="${encodeURIComponent(value)}"`).join(', ')}` };
+}
+
+/** The app by name and version, as Jellyfin's other clients name themselves, so a proxy filtering on it can let Yonto
+ *  Player in. */
+function userAgent() {
+  const app = yonto.app();
+  return `${app.name}/${app.version}`;
 }
 
 /**
@@ -555,10 +629,11 @@ async function session() {
 }
 
 /** What identifies this credential without keeping it: the password is hashed, so a stored
- *  refusal cannot be replayed, and changing any of the three is worth another attempt. */
+ *  refusal cannot be replayed, and changing any of the four is worth another attempt. The fourth is how the login is
+ *  sent, [LOGIN_SHAPE], so a refusal kept under an older shape is tried once more. */
 async function fingerprint() {
   const hashed = await yonto.crypto.sha256(yonto.config.password || '');
-  return { server: server(), username: username(), password: hashed };
+  return { server: server(), username: username(), password: hashed, client: LOGIN_SHAPE };
 }
 
 function sameAccount(a, b) {
@@ -584,6 +659,15 @@ function logIn() {
   return loggingIn;
 }
 
+// What Jellyfin answers a refusal it gives no reason for (a disabled account), which says nothing a viewer could act on.
+const NO_REASON = 'Error processing request.';
+
+/** A refusal's body for the app to quote under our sentence, which it does only where the body is words: a proxy in front
+ *  of Jellyfin may say why in it. */
+function saidIn(response) {
+  return (response.body || '').trim() === NO_REASON ? {} : { serverSaid: response.body };
+}
+
 async function attemptLogIn() {
   if (!username()) {
     yonto.log('warn', 'no username, no password and no API key are saved for this source');
@@ -593,28 +677,31 @@ async function attemptLogIn() {
   }
 
   const credential = await fingerprint();
-  if ((await refusals()).some((r) => sameAccount(r, credential) && r.password === credential.password)) {
+  if ((await refusals()).some((r) => sameAccount(r, credential) && r.password === credential.password && r.client === credential.client)) {
     yonto.log('warn', 'the same credential was refused before; not spending another attempt');
     throw yonto.error.unauthenticated(LOGIN_REFUSED_MESSAGE);
   }
 
   await reach();
-  const response = await send(url(['Users', 'AuthenticateByName'], {}), {
+  const response = await call(route(['Users', 'AuthenticateByName'], {}), {
     method: 'POST',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(await clientHeader()) },
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...clientHeader() },
     body: JSON.stringify({ Username: username(), Pw: yonto.config.password || '' }),
   });
-  if (response.status === 401 || response.status === 403) {
+  if (response.status < 200 || response.status >= 300) yonto.log('warn', `logging in got HTTP ${response.status}`);
+  // Jellyfin answers 403 to a right password on a disabled account or a device it does not allow, and a proxy in
+  // front of it to an app it filters out, so only a 401 is the password's.
+  if (response.status === 403) throw yonto.error.unauthenticated(SIGN_IN_FORBIDDEN_MESSAGE, saidIn(response));
+  if (response.status === 401) {
     // Remembered before throwing: the next call must not spend another of the three
     // attempts the server allows before it disables the account.
     // One per server and username, so a right password refused for another reason (a lockout)
     // is let go by the next attempt on that account, as it was when there was one slot.
     const others = (await refusals()).filter((r) => !sameAccount(r, credential));
     await yonto.store.set(REFUSED_KEY, [...others, credential].slice(-REFUSALS_KEPT));
-    throw yonto.error.unauthenticated(LOGIN_REFUSED_MESSAGE);
+    throw yonto.error.unauthenticated(LOGIN_REFUSED_MESSAGE, saidIn(response));
   }
   if (response.status < 200 || response.status >= 300) {
-    yonto.log('warn', `logging in got HTTP ${response.status}`);
     throw yonto.error.unavailable(SIGN_IN_FAILED_MESSAGE);
   }
 
@@ -651,12 +738,16 @@ async function forgetSession(refused) {
 
 /** There is no `URL` and no `URLSearchParams` on a television; this is the whole of it. */
 function url(segments, params) {
+  return `${base()}${route(segments, params)}`;
+}
+
+function route(segments, params) {
   const path = segments.map(encodeURIComponent).join('/');
   const query = Object.keys(params)
     .filter((key) => params[key] !== undefined)
     .map((key) => `${encodeURIComponent(key)}=${encodeURIComponent(params[key])}`)
     .join('&');
-  return `${base()}/${path}${query ? `?${query}` : ''}`;
+  return `/${path}${query ? `?${query}` : ''}`;
 }
 
 /**
@@ -674,7 +765,7 @@ function url(segments, params) {
 async function request(method, segments, what, params, body, retried) {
   const me = await session();
   await reach();
-  const response = await send(url(resolve(segments, me), resolve(params || {}, me)), {
+  const response = await call(route(resolve(segments, me), resolve(params || {}, me)), {
     method,
     headers: {
       Accept: 'application/json',
@@ -694,7 +785,7 @@ async function request(method, segments, what, params, body, retried) {
       return request(method, segments, what, params, body, true);
     }
     yonto.log('warn', `${what} got HTTP ${response.status}`);
-    throw yonto.error.unauthenticated(apiKey() ? KEY_REFUSED_MESSAGE : ACCOUNT_REFUSED_MESSAGE);
+    throw yonto.error.unauthenticated(apiKey() ? KEY_REFUSED_MESSAGE : ACCOUNT_REFUSED_MESSAGE, saidIn(response));
   }
   if (response.status === 404) throw yonto.error.notFound(what);
   if (response.status < 200 || response.status >= 300) {
@@ -889,7 +980,7 @@ function streamOf(item, token) {
     // the config to read, and the one that exists belongs to the session that fetched this
     // item. The player speaks neither `yonto.fetch` nor this plugin, so a stream carries
     // what it needs with it.
-    headers: authHeaders(token),
+    headers: mediaHeaders(token),
   };
   const subtitles = subtitlesOf(item);
   if (subtitles.length > 0) stream.subtitles = subtitles;
@@ -933,7 +1024,7 @@ function deviceProfileOf(device, item) {
   // HLS container AVPlayer takes it in.
   const copiesHevc = video.some((v) => v.codec === 'hevc');
   return {
-    Name: CLIENT,
+    Name: yonto.app().name,
     MaxStreamingBitrate: MAX_STREAMING_BITRATE,
     DirectPlayProfiles: [{
       Type: 'Video',
@@ -1029,7 +1120,7 @@ async function decidedStream(item, device) {
   const stream = {
     url: `${base()}${withoutKey(source.TranscodingUrl)}`,
     mimeType: MIME_HLS,
-    headers: authHeaders((await session()).token),
+    headers: mediaHeaders((await session()).token),
     session: sessionOf(playSession, source.Id, 'Transcode'),
   };
   const subtitles = subtitlesOf(item, true);
@@ -1100,7 +1191,7 @@ function previewOf(episode, token) {
     preview: {
       url: url(['Videos', episode.Id, 'stream'], { static: 'true' }),
       mimeType: MIME_BY_CONTAINER[String(episode.Container || '').toLowerCase()] || MIME_MP4,
-      headers: authHeaders(token),
+      headers: mediaHeaders(token),
       ...(version && version.length <= 200 ? { version } : {}),
     },
   };
@@ -1290,8 +1381,8 @@ function episodeResume(episode) {
 // What was curated on the server: a category after the libraries, in Browse and not on Home, whose one
 // filter names the list it shows. It offers no Sort, since a list keeps the server's order.
 const CURATED = new Map([
-  ['collections', { name: 'Collections', type: 'BoxSet', filter: { id: 'collection', name: 'Collection', meaning: 'collection' } }],
-  ['playlists', { name: 'Playlists', type: 'Playlist', filter: { id: 'playlist', name: 'Playlist', meaning: 'playlist' } }],
+  ['collections', { name: 'Collections', meaning: 'collections', type: 'BoxSet', filter: { id: 'collection', name: 'Collection', meaning: 'collection' } }],
+  ['playlists', { name: 'Playlists', meaning: 'playlists', type: 'Playlist', filter: { id: 'playlist', name: 'Playlist', meaning: 'playlist' } }],
 ]);
 // Not `ChildCount`, which a server counts for each list: Emby took 10 s over 87 box sets.
 const CURATED_FIELDS = 'DateCreated,DateLastMediaAdded';
@@ -1332,7 +1423,7 @@ async function curatedCategories() {
     return [];
   }
   return [...CURATED].filter(([, { type }]) => lists.some((list) => list.type === type))
-    .map(([id, { name }]) => ({ id, name, home: false }));
+    .map(([id, { name, meaning }]) => ({ id, name, meaning, home: false }));
 }
 
 // The list changed last: what the category opens on, and what a listing with nothing picked is.
@@ -1464,7 +1555,7 @@ export default {
   // What the server calls itself, which names a source left unnamed; no sign-in needed.
   async getSourceName() {
     await reach();
-    const response = await send(`${base()}/System/Info/Public`, { headers: { Accept: 'application/json' } });
+    const response = await call(PUBLIC_INFO, { headers: { Accept: 'application/json' } });
     if (response.status < 200 || response.status >= 300) return {};
     try {
       const name = JSON.parse(response.body)?.ServerName;

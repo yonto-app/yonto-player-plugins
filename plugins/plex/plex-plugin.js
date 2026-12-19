@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "plex",
   "name": "Plex",
-  "version": "1.19.1",
+  "version": "1.19.3",
   "contractVersion": 23,
   "description": "The Plex servers shared with you, once you log in with a code, or your own server at an address you type.",
   "probeQuery": "bunny",
@@ -568,9 +568,10 @@ async function get(target, path, what, params) {
     // Signed out, nothing is bound to a typed server, so no sign-in answers this. Signed in, the
     // host may have bound a shared server's credential over the typed token (an IP literal that
     // matches one), so the refusal may be plex.tv's: ask again and leave the sign-in offered.
-    if (!yonto.session.linked()) throw yonto.error.unauthenticated(message, { signIn: false });
+    // The body is quoted under our sentence where it is words, as a proxy in front of the server may give.
+    if (!yonto.session.linked()) throw yonto.error.unauthenticated(message, { signIn: false, serverSaid: response.body });
     yonto.session.refused();
-    throw yonto.error.unauthenticated(message);
+    throw yonto.error.unauthenticated(message, { serverSaid: response.body });
   }
   if (response.status === 404) throw yonto.error.notFound(what);
   if (response.status < 200 || response.status >= 300) {
@@ -762,12 +763,14 @@ async function playlistsOf(target) {
 const CURATED = new Map([
   ['collections', {
     name: 'Collections',
+    meaning: 'collections',
     filter: { id: 'collection', name: 'Collection', meaning: 'collection' },
     listsOf: async (target, sections) => collectionsOf(target, sections || await sectionsOf(target)),
     pathOf: (id) => `/library/collections/${encodeURIComponent(id)}/children`,
   }],
   ['playlists', {
     name: 'Playlists',
+    meaning: 'playlists',
     filter: { id: 'playlist', name: 'Playlist', meaning: 'playlist' },
     listsOf: playlistsOf,
     pathOf: (id) => `/playlists/${encodeURIComponent(id)}/items`,
@@ -781,9 +784,9 @@ function openingIdOf(lists) {
 
 // Only the categories the server has lists for, and one that cannot say leaves the sections as they are.
 async function curatedCategories(target, sections) {
-  const categories = await Promise.all([...CURATED].map(async ([id, { name, listsOf }]) => {
+  const categories = await Promise.all([...CURATED].map(async ([id, { name, meaning, listsOf }]) => {
     try {
-      return (await listsOf(target, sections)).length > 0 ? [{ id, name, home: false }] : [];
+      return (await listsOf(target, sections)).length > 0 ? [{ id, name, meaning, home: false }] : [];
     } catch (error) {
       yonto.log('warn', `${id} were left out: ${error?.code ?? 'no code'}`);
       return [];

@@ -1,5 +1,5 @@
 {
-  "$comment": "What a call that throws ends in, on both hosts: the code the caller is handed and, where the plugin's own code stands, its message. Each case's `call` is handed to raised-plugin.js's `raise`. Both hosts run it over a transport that answers `redirectsToItself` with a 302 to itself, `answersTooLarge` with one byte more than limits.json's responseBodyBytes, and fails every other request, as a server that does not answer. test/raised.test.js walks it through the CLI's engine and PluginRaisedRecordTest through the device's runtime. A case with no `message` compares none, because the two hosts word METHOD_THREW and a failed transport differently; `signIn` is compared where a case names it, and only an UNAUTHENTICATED carries one. Add a case when a thrown value turns out to matter.",
+  "$comment": "What a call that throws ends in, on both hosts: the code the caller is handed and, where the plugin's own code stands, its message. Each case's `call` is handed to raised-plugin.js's `raise`. Both hosts run it over a transport that answers `redirectsToItself` with a 302 to itself, `answersTooLarge` with one byte more than limits.json's responseBodyBytes, and fails every other request, as a server that does not answer. test/raised.test.js walks it through the CLI's engine and PluginRaisedRecordTest through the device's runtime. A case with no `message` compares none, because the two hosts word METHOD_THREW and a failed transport differently; `signIn` and `serverSaid` (null for none) are compared where a case names them, and only an UNAUTHENTICATED carries either; `serverSaidLength` compares its length alone. Add a case when a thrown value turns out to matter.",
   "redirectsToItself": "https://loop.test/",
   "answersTooLarge": "https://large.test/",
   "cases": [
@@ -311,6 +311,77 @@
         }
       },
       "code": "METHOD_THREW"
+    },
+    {
+      "why": "unauthenticated carries the server's own words for the refusal, as the plugin handed them over",
+      "call": {
+        "raise": "unauthenticated",
+        "with": [
+          "The server refused this sign-in.",
+          {
+            "serverSaid": "请使用群公告中允许的客户端进行访问"
+          }
+        ]
+      },
+      "code": "UNAUTHENTICATED",
+      "message": "The server refused this sign-in.",
+      "signIn": true,
+      "serverSaid": "请使用群公告中允许的客户端进行访问"
+    },
+    {
+      "why": "a hand-built unauthenticated carries them the same way, beside a declined sign-in",
+      "call": {
+        "handBuilt": {
+          "code": "UNAUTHENTICATED",
+          "message": "服务器拒绝了这个令牌。",
+          "signIn": false,
+          "serverSaid": "{\"error\":\"客户端已封锁\"}"
+        }
+      },
+      "code": "UNAUTHENTICATED",
+      "message": "服务器拒绝了这个令牌。",
+      "signIn": false,
+      "serverSaid": "{\"error\":\"客户端已封锁\"}"
+    },
+    {
+      "why": "serverSaid read through a getter is carried, as the realm reads it",
+      "call": {
+        "declining": "saidByGetter"
+      },
+      "code": "UNAUTHENTICATED",
+      "serverSaid": "账号已锁定"
+    },
+    {
+      "why": "a serverSaid that is not a string is not carried",
+      "call": {
+        "handBuilt": {
+          "code": "UNAUTHENTICATED",
+          "message": "登录已过期。",
+          "serverSaid": 403
+        }
+      },
+      "code": "UNAUTHENTICATED",
+      "serverSaid": null
+    },
+    {
+      "why": "only an unauthenticated carries serverSaid",
+      "call": {
+        "handBuilt": {
+          "code": "UNAVAILABLE",
+          "message": "服务器暂时不可用。",
+          "serverSaid": "设备超限"
+        }
+      },
+      "code": "UNAVAILABLE",
+      "serverSaid": null
+    },
+    {
+      "why": "serverSaid is carried to 4096 characters at most, whatever the plugin handed over",
+      "call": {
+        "saying": 5000
+      },
+      "code": "UNAUTHENTICATED",
+      "serverSaidLength": 4096
     }
   ]
 }

@@ -47,8 +47,8 @@ test('only movie and tv show libraries become categories, with the server\'s col
 
   assert.deepEqual(categories.map((c) => c.id), ['lib-movies', 'lib-shows', 'collections', 'playlists']);
   assert.deepEqual(categories.slice(2), [
-    { id: 'collections', name: 'Collections', home: false },
-    { id: 'playlists', name: 'Playlists', home: false },
+    { id: 'collections', name: 'Collections', meaning: 'collections', home: false },
+    { id: 'playlists', name: 'Playlists', meaning: 'playlists', home: false },
   ]);
   assert.ok(categories[0].thumbnailUrl.includes('/Items/lib-movies/Images/Primary'));
 });
@@ -177,6 +177,7 @@ test('an episode with no still names its file as stored for a frame, the static 
   const preview = detail.playbackOptions[0].preview;
   assert.ok(/\/Videos\/[^/]+\/stream\?static=true$/.test(preview.url), preview.url);
   assert.ok(preview.headers.Authorization.startsWith('MediaBrowser Token='), 'the login goes in a header, as a stream\'s does');
+  assert.equal(preview.headers['User-Agent'], 'Yonto Player/0.1.0');
   assert.ok(!/api_key|ApiKey/i.test(preview.url));
 });
 
@@ -206,6 +207,7 @@ test('the api key travels as a header and never in a url', async () => {
   assert.ok(!stream.url.includes(CONFIG.apiKey));
   assert.ok(!detail.posterUrl.includes(CONFIG.apiKey));
   assert.deepEqual(await e.call('getImageHeaders', []), { Authorization: expected });
+  assert.equal(stream.headers['User-Agent'], 'Yonto Player/0.1.0');
 });
 
 test('a url the fixtures were not written for is a miss, never a silently wrong answer', async () => {
@@ -248,6 +250,7 @@ test('with what the device plays, the server is asked, and a stream it converts 
   assert.ok(stream.url.includes(`PlaySessionId=${PLAY_SESSION}`), stream.url);
   assert.equal(/ApiKey|api_key/i.test(stream.url), false, stream.url);
   assert.equal(stream.headers.Authorization, `MediaBrowser Token="${CONFIG.apiKey}"`);
+  assert.equal(stream.headers['User-Agent'], 'Yonto Player/0.1.0');
   assert.deepEqual(JSON.parse(stream.session), { playSessionId: PLAY_SESSION, mediaSourceId: MOVIE_ID, playMethod: 'Transcode' });
   // A conversion's HLS carries no subtitle track, so the text one inside the file is offered as a
   // file beside the two that already were, and the stream keeps its segments.

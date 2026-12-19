@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadManifest } from '../src/manifest.js';
 import { createHost } from '../src/host/index.js';
+import { createStore } from '../src/host/store.js';
 import { createEngine } from '../src/engines/quickjs.js';
 import { Code } from '../src/errors.js';
 import { scratchDir } from '../src/scratch-dir.js';
@@ -51,12 +53,11 @@ const viewsOk = {
   bodyBase64: body({ Items: [{ Id: 'lib1', Name: 'Films', CollectionType: 'movies' }] }),
 };
 
-function hostFor(config, transport) {
-  const storeDir = scratchDir('lp-jellyfin-login-');
+function hostFor(config, transport, app = undefined, storeDir = scratchDir('lp-jellyfin-login-')) {
   // The manifest as it ships: `serverUrl` is a `url` field, so the configured host is what
   // the allowlist rule contributes. A test that arranged the allowlist would arrange the
   // thing it means to prove.
-  const host = createHost({ manifest: loadManifest(dir), config, transport, storeDir, pluginDir: dir });
+  const host = createHost({ manifest: loadManifest(dir), config, transport, storeDir, pluginDir: dir, app });
   return createEngine({ dir, host });
 }
 
@@ -71,13 +72,105 @@ test('a username and password are exchanged for a token, and the token is what c
   const [login, views] = transport.calls;
   // The login itself carries no token — there is none yet — and says who is asking, which is
   // what a viewer sees in Dashboard > Devices.
-  assert.match(login.headers.Authorization, /^MediaBrowser Client="Yonto Player", Device=".+", DeviceId=".+", Version=".+"$/);
+  assert.match(login.headers.Authorization, /^MediaBrowser Client="Yonto%20Player", Device=".+", DeviceId=".+", Version=".+"$/);
   assert.equal(JSON.parse(login.body).Username, 'demo');
   assert.equal(JSON.parse(login.body).Pw, 'hunter2');
   // And the call that follows carries the won token, in the one header a 12.x server reads.
   assert.equal(views.headers.Authorization, `MediaBrowser Token="${TOKEN}"`);
   // The user id comes from the server rather than from a viewer typing one.
   assert.ok(views.url.includes(USER), views.url);
+});
+
+// What `yonto.app()` says this app is, as a television would say it.
+const TV = { name: 'Yonto Player', version: '5.7.1', platform: 'Android TV' };
+
+test('the login says who is asking as Jellyfin\'s own SDK writes it, with the app\'s real platform and version', async () => {
+  const transport = scripted({ 'POST AuthenticateByName': loginOk, 'GET Views': viewsOk });
+  const host = createHost({
+    manifest: loadManifest(dir), config: withPassword, transport, storeDir: scratchDir('lp-jellyfin-client-'), pluginDir: dir, app: TV,
+  });
+
+  await createEngine({ dir, host }).call('getCategories', []);
+
+  const id = `lantern-${host.yonto.installId()}`;
+  assert.equal(transport.calls[0].headers.Authorization,
+    `MediaBrowser Client="Yonto%20Player", Device="Android%20TV", DeviceId="${id}", Version="5.7.1"`);
+});
+
+test('the login\'s values are percent-encoded, so one holding a quote or a comma cannot break the header', async () => {
+  const transport = scripted({ 'POST AuthenticateByName': loginOk, 'GET Views': viewsOk });
+
+  await hostFor(withPassword, transport, { ...TV, platform: 'Viewer\'s "TV", 2' }).call('getCategories', []);
+
+  assert.match(transport.calls[0].headers.Authorization, /, Device="Viewer's%20%22TV%22%2C%202", /);
+});
+
+test('every call names the app and its version as its User-Agent', async () => {
+  const transport = scripted({ 'POST AuthenticateByName': loginOk, 'GET Views': viewsOk });
+
+  await hostFor(withPassword, transport, TV).call('getCategories', []);
+
+  assert.ok(transport.calls.length > 1);
+  for (const call of transport.calls) assert.equal(call.headers['User-Agent'], 'Yonto Player/5.7.1', call.url);
+});
+
+// A right password on a disabled account or a device the account may not use is 403 on Jellyfin 12.4, as is an app a
+// proxy in front filters out.
+test('a sign-in refused with 403 does not blame the password, and the next call asks again', async () => {
+  const transport = scripted({ 'POST AuthenticateByName': { status: 403, headers: {}, bodyBase64: body({}) } });
+  const storeDir = scratchDir('lp-jellyfin-forbidden-');
+  const host = createHost({ manifest: loadManifest(dir), config: withPassword, transport, storeDir, pluginDir: dir });
+  const engine = createEngine({ dir, host });
+
+  for (let i = 0; i < 2; i++) {
+    await assert.rejects(() => engine.call('getCategories', []), (error) => {
+      assert.equal(error.code, Code.UNAUTHENTICATED);
+      assert.match(error.message, /other than the password/);
+      assert.equal(error.serverSaid, '{}');
+      return true;
+    });
+  }
+  assert.equal(transport.calls.filter((c) => c.url.includes('AuthenticateByName')).length, 2);
+  assert.ok(host.logs.some((line) => line.message === 'logging in got HTTP 403'), JSON.stringify(host.logs));
+});
+
+// Jellyfin's own line for a disabled account says nothing a viewer could act on, so only a proxy's words are passed on
+//.
+test('a refusal hands over the server\'s words, except Jellyfin\'s own line that gives no reason', async () => {
+  const said = async (words) => {
+    const answer = { status: 403, headers: {}, bodyBase64: Buffer.from(words).toString('base64') };
+    const transport = scripted({ 'POST AuthenticateByName': answer });
+    const error = await hostFor(withPassword, transport, TV, scratchDir('lp-jellyfin-said-')).call('getCategories', []).catch((e) => e);
+    assert.equal(error.code, Code.UNAUTHENTICATED);
+    return error.serverSaid;
+  };
+
+  assert.equal(await said('设备超限'), '设备超限');
+  assert.equal(await said('Error processing request.\n'), undefined);
+});
+
+// Jellyfin disables an account after three wrong passwords, so two updates must not spend the other two.
+test('an app update alone is not another attempt with a refused password', async () => {
+  const transport = scripted({ 'POST AuthenticateByName': { status: 401, headers: {}, bodyBase64: body({}) } });
+  const storeDir = scratchDir('lp-jellyfin-updated-');
+  const signIn = (app) => assert.rejects(() => hostFor(withPassword, transport, app, storeDir).call('getCategories', []));
+
+  await signIn(TV);
+  await signIn({ ...TV, version: '5.7.2' });
+  await signIn({ ...TV, version: '5.7.3', platform: 'Windows' });
+
+  assert.equal(transport.calls.filter((c) => c.url.includes('AuthenticateByName')).length, 1);
+});
+
+test('a refusal kept before the login said the app\'s real platform and version does not stop the next attempt', async () => {
+  const transport = scripted({ 'POST AuthenticateByName': loginOk, 'GET Views': viewsOk });
+  const storeDir = scratchDir('lp-jellyfin-kept-');
+  const password = createHash('sha256').update(withPassword.password).digest('hex');
+  await createStore({ dir: storeDir }).set('refused', [{ server: SERVER, username: 'demo', password }]);
+
+  await hostFor(withPassword, transport, TV, storeDir).call('getCategories', []);
+
+  assert.equal(transport.calls.filter((c) => c.url.includes('AuthenticateByName')).length, 1);
 });
 
 test('the session is kept, so a second call does not log in again', async () => {
