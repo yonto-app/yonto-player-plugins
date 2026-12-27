@@ -22,6 +22,18 @@
       "message": "the plugin's answer nests more than {limit} levels deep"
     },
     {
+      "why": "an answer deeper than either host's stack lets JSON.stringify write is refused the same way, before it overflows",
+      "method": "nested",
+      "depth": 50000,
+      "code": "METHOD_THREW",
+      "message": "the plugin's answer nests more than {limit} levels deep"
+    },
+    {
+      "why": "an answer holding one value in several places is read whole",
+      "method": "shared",
+      "answer": [[[1]], [[[[[1]]]]], [[1]]]
+    },
+    {
       "why": "the call after a refused answer answers",
       "method": "ok",
       "answer": "still here"

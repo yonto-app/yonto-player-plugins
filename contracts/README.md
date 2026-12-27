@@ -8,12 +8,14 @@ These files are where that boundary is written down, and they are the only place
 is written down once for the app, the plugins and the CLI at the same time.
 All but `licence-token-v1.json`, `setup-v1.json`, `remote-v1`, `purchases-v1` and `dialogue-v2` are also published, with the CLI, in yonto-app/yonto-player-plugins.
 `sync-v1.md`, `sync-v1.json` and `licence-token-v1.json`, which the sync server's tests read, are also published with it in yonto-app/yonto-player-sync-server.
+`content-source-http.md`, `content-source-http-v1.json` and `library-layout-v1.json` are published with the media server in yonto-app/yonto-media-server.
 
 | File | What it defines | Who reads it |
 | --- | --- | --- |
 | `manifest.schema.json` | The manifest in a plugin file's own `yonto-plugin` header — its id, name, permissions and `configSchema` | `tools/plugin-cli` (`lint`, at run time, via `src/header.js`), `PluginManifest.kt` and `PluginHeader.kt` by hand |
 | `content-source.schema.json` | The shapes a source's methods return — the same payloads the HTTP contract carries | `tools/plugin-cli` (`doctor`, `conformance`), `ContractDtos.kt` and `PluginCodec.kt` by hand |
 | `content-source-http.md` | The HTTP contract a remote provider implements, and the error vocabulary a plugin throws in | `HttpContentSourceAdapter.kt`, plugin authors |
+| `content-source-http-v1.json` | The HTTP contract's test vectors: each call as the apps send it, and answers with what the apps read in them or how they refuse them | `HttpContractVectorsTest`; a provider's own tests, if it likes |
 | `contract-versions.json` | When each part of the surface arrived, so a plugin can be told which `contractVersion` it may declare — and, as the newest version it names, which one no host speaks past, and the oldest every host still runs | `tools/plugin-cli` (`lint`, via `src/contract-version.js`), `PluginManifest.LATEST_CONTRACT_VERSION` and `OLDEST_CONTRACT_VERSION` held to it by `ContractVersionRecordTest` |
 | `driven-logins.json` | The login pages a host can drive, by capability type; a capability naming any other page is accepted and never offered | `tools/plugin-cli` (`lint`, via `src/host/credential.js`), `DdysLogin` held to it by `DrivenLoginsRecordTest` |
 | `link-logins.json` | The services a `linkLogin` may name, each as the data the one link sign-in engine reads: its start, poll and discovery requests, where each answer keeps a code, a token or the account's servers, and which header each credential goes in | `tools/plugin-cli` (`lint` and the host, via `src/link-login.js`), the APK carries it as an asset (`carryLinkLogins`) and reads it with `LinkLogins.kt` |

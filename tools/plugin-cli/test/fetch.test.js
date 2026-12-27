@@ -318,15 +318,15 @@ test('a redirect to another host drops the headers meant for the first one', asy
   assert.deepEqual(transport.calls.at(-1).headers, { Referer: 'https://a.test/' });
 });
 
-test('a redirect chain that runs out of time is refused as a redirect', async (t) => {
+test('a redirect chain that runs out of time is refused as a redirect', async () => {
   let clock = 1_000_000;
-  t.mock.method(Date, 'now', () => clock);
   const transport = scriptedTransport({
     'https://a.test/slow': { status: 302, headers: { location: '/slower' } },
     'https://a.test/slower': { status: 302, headers: { location: '/slow' } },
   });
-  const slow = { calls: transport.calls, async request(req) { clock += 61_000; return transport.request(req); } };
-  const fetch = createFetch({ hosts: hostsOf(['a.test']), transport: slow, requests: [] });
+  // Each hop takes 31 s: the first ends inside the chain's time and the second past it.
+  const slow = { calls: transport.calls, async request(req) { clock += 31_000; return transport.request(req); } };
+  const fetch = createFetch({ hosts: hostsOf(['a.test']), transport: slow, requests: [], now: () => clock });
 
   await assert.rejects(
     () => fetch('https://a.test/slow'),
@@ -336,6 +336,7 @@ test('a redirect chain that runs out of time is refused as a redirect', async (t
       return true;
     },
   );
+  assert.equal(transport.calls.length, 2);
 });
 
 // REDIRECT_REFUSED since a later change: the server answered, with redirects.

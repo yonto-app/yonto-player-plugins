@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "jellyfin",
   "name": "Jellyfin",
-  "version": "1.25.3",
+  "version": "1.25.4",
   "contractVersion": 36,
   "description": "A Jellyfin media server, reached with an ordinary login or with a server-generated API key.",
   "probeQuery": "bubble",
@@ -40,7 +40,8 @@
     {
       "id": "userId",
       "label": "User ID (only with an API key)",
-      "type": "text"
+      "type": "text",
+      "ascii": true
     }
   ],
   "capabilities": [],

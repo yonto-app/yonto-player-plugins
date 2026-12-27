@@ -102,6 +102,28 @@ test('now is the clock the host was given, so a caller can wind it', () => {
   assert.equal(yonto.now(), 1_700_000_000_000 + 30 * 60 * 1000);
 });
 
+// The device reads the chain's sixty seconds off this clock too (`JsHostRedirectTest`).
+test('a redirect chain runs out of time on the clock the host was given', async () => {
+  let clock = 1_700_000_000_000;
+  const calls = [];
+  const slow = {
+    async request(request) {
+      calls.push(request.url);
+      clock += 31_000;
+      return { status: 302, headers: { location: request.url.endsWith('/slow') ? '/slower' : '/slow' }, bodyBase64: '' };
+    },
+  };
+  const { yonto, startCall } = host({ transport: slow, now: () => clock });
+  startCall(600_000);
+
+  await assert.rejects(yonto.fetch('https://h.tv/slow'), (error) => {
+    assert.equal(error.code, 'REDIRECT_REFUSED');
+    assert.match(error.message, /took longer than 60000 ms/);
+    return true;
+  });
+  assert.equal(calls.length, 2);
+});
+
 // The same clock drives both, which is what lets one wound clock move a plugin's own
 // timing and the store's ttl together — a 仓's config ttl and its site cooldowns are
 // measured against the two halves and have to agree.

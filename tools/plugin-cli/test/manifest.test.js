@@ -133,6 +133,14 @@ test('a short key swapped or in the wrong case still gets its hint', () => {
   ]);
 });
 
+test('a field may say it only takes ASCII, as true or false and nothing else', () => {
+  const field = { id: 'a', label: 'A', type: 'text' };
+
+  assert.equal(validateManifest({ ...valid, configSchema: [{ ...field, ascii: true }] }).valid, true);
+  assert.equal(validateManifest({ ...valid, configSchema: [{ ...field, ascii: false }] }).valid, true);
+  assert.deepEqual(validateManifest({ ...valid, configSchema: [{ ...field, ascii: 'yes' }] }).errors.map((e) => e.path), ['/configSchema/0/ascii']);
+});
+
 test('names no key for a short one that is near only because it is short', () => {
   const { errors } = validateManifest({ ...valid, configSchema: [{ id: 'a', label: 'A', type: 'text', min: 1 }] });
 

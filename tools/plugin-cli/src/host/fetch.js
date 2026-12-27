@@ -57,10 +57,10 @@ function namedByConfig(hosts, host) {
  */
 export function createFetch({
   hosts, transport, requests, hostsEnforced = true, login = null, credential = () => null, clearanceFor = () => null,
-  linkSession = null, callSignal = () => undefined,
+  linkSession = null, callSignal = () => undefined, now = Date.now,
 }) {
   const fetchOnce = createFetchOnce({
-    hosts, transport, requests, hostsEnforced, login, credential, clearanceFor, linkSession, callSignal,
+    hosts, transport, requests, hostsEnforced, login, credential, clearanceFor, linkSession, callSignal, now,
   });
   if (linkSession === null) return fetchOnce;
   return async function yontoFetch(rawUrl, init) {
@@ -77,7 +77,7 @@ export function createFetch({
 /** Headers never sent beside a credential the host attached: a range could split one across two answers, past the mask. */
 const NOT_BESIDE_A_CREDENTIAL = new Set(['range', 'if-range']);
 
-function createFetchOnce({ hosts, transport, requests, hostsEnforced, login, credential, clearanceFor, linkSession, callSignal }) {
+function createFetchOnce({ hosts, transport, requests, hostsEnforced, login, credential, clearanceFor, linkSession, callSignal, now }) {
   return async function yontoFetch(rawUrl, init = {}) {
     // The call this request belongs to, read once so every hop is cancelled with it.
     const signal = callSignal();
@@ -103,7 +103,8 @@ function createFetchOnce({ hosts, transport, requests, hostsEnforced, login, cre
     let headers = withBodyType(init.headers ?? {}, body);
     // One budget for the chain, not one per hop: every hop is its own request with its own
     // timeout now, and twenty of those is not a length of time to hold a plugin open.
-    const deadline = Date.now() + MAX_CHAIN_MILLIS;
+    // On the clock `yonto.now()` reads, as the device's is, so a test winds it rather than waits.
+    const deadline = now() + MAX_CHAIN_MILLIS;
 
     for (let hop = 0; hop <= MAX_HOPS; hop += 1) {
       const started = Date.now();
@@ -267,7 +268,7 @@ function createFetchOnce({ hosts, transport, requests, hostsEnforced, login, cre
       method = methodFor(response.status, method);
       url = next;
 
-      if (Date.now() >= deadline) {
+      if (now() >= deadline) {
         throw new PluginError(
           Code.REDIRECT_REFUSED, `a redirect chain took longer than ${MAX_CHAIN_MILLIS} ms, ending at ${url}`, { url });
       }

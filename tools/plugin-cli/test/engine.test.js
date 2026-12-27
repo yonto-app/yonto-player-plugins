@@ -216,7 +216,7 @@ test('a module body that runs out of memory is its own failure, not a timeout', 
   const error = await loadFailureOf("const hoard = [];\nwhile (true) hoard.push('x'.repeat(1 << 24));");
 
   assert.equal(error.code, Code.METHOD_THREW);
-  assert.match(error.message, /out of memory/);
+  assert.match(error.message, /threw while it was being evaluated: out of memory$/);
 });
 
 test('a method that runs out of memory is its own failure, not a timeout', async () => {
@@ -233,7 +233,7 @@ export default {
 
   await assert.rejects(() => e.call('getCategories', []), (error) => {
     assert.equal(error.code, Code.METHOD_THREW);
-    assert.match(error.message, /out of memory/);
+    assert.equal(error.message, 'getCategories threw: the plugin ran out of the 160 MB of memory it may use');
     return true;
   });
 });

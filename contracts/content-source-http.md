@@ -26,6 +26,36 @@ runnable out of the box.
   matched **case-insensitively**, so `SERIES`, `Series` and `series` are the
   same type to it; nothing is trimmed, so a leading or trailing space makes
   it an unrecognized value again.
+- **Leave out a field you have nothing for.** An explicit `null` is taken only
+  where absent means nothing at all (`posterUrl`, `year`, `ids`, an option's `line`);
+  a `null` for a field with a default (`type`, `genres`, `synopsis`, `playbackOptions`,
+  `items`, a stream's `mimeType` or `headers`) fails the whole answer.
+- **Text is quoted.** `"year": 2008` or `"ids": { "tmdb": 10378 }` fails the whole answer, not the
+  one title. So does one title with no `id` or `title`, or one option with no `label`.
+- An id, a filter's value or a query goes out percent-encoded as UTF-8: a space is `%20`, and
+  a `/` within an id `%2F`, which a proxy in front may refuse, so ids are best kept to letters,
+  digits, `-` and `_`.
+- **Every address is absolute**, `https://…` or `http://…`: the app resolves nothing against
+  the base URL, so `/files/1.mp4` or `/posters/1.jpg` plays or shows nothing.
+  A server behind a proxy builds them from the address the app reached it at.
+- **The token goes only on the endpoints below.** The app asks for a picture without it, and for
+  a video or a subtitle with the stream's own `headers` and nothing else, so a server that
+  guards those puts the proof in the address, or in `headers` for a video.
+- **A video served as a file answers byte ranges** (`Range`, `206`): the app seeks with them.
+- An answer is at most 16 MB, and the whole exchange at most 60 seconds, with no more than
+  20 between two reads. A video has no limit on its size or on how long it plays, but a server
+  that goes quiet in the middle of one is given up on, after 20 seconds on Windows and Linux.
+- **An answer is reused**, whatever its `Cache-Control` says, so new files can show late. In
+  memory the app keeps categories and filters for a day, recommendations for an hour, and listings,
+  details and searches for 15 minutes; Android, Windows and Linux then take an answer up to 15 minutes old
+  from disk. Refreshing asks the server again for the categories and listings, and opening a title for its
+  detail. When the server can't be reached, every app shows what it last said, however old.
+- **An address in an answer keeps working.** The app stores the played option's `stream` with the
+  viewer's place, address and headers both, and Continue playing plays it weeks later without
+  asking again. An address that expires breaks that, so sign one with something that lasts.
+
+`content-source-http-v1.json` holds the requests the apps send and what they make of a
+server's answers, as test vectors a server can be tested against too.
 
 ## Endpoints
 
@@ -121,7 +151,9 @@ category through the filters endpoint.
 }
 ```
 
-- `200` with `"items": []` and `"hasMore": false` signals the end of the list.
+- The app asks for the next page until one comes back with nothing it hasn't listed, so
+  a page past the last answers `200` with `"items": []`. `page` and `hasMore` are
+  for people and other clients: the app reads neither.
 - `404` if `categoryId` does not exist.
 
 ### `GET /v1/media/{mediaId}`
@@ -181,6 +213,8 @@ is what says who turns it into something playable:
   characters, and it is opaque: a host must never look inside one. Declare
   `playbackTokens` in the manifest to emit either of these — see
   [A source whose option is not a URL yet](#a-source-whose-option-is-not-a-url-yet).
+  **A plugin's only**: there is no HTTP endpoint for `getStream`, so a `track` from an HTTP
+  provider is listed and never plays.
 
 There is no `kind` field and there will not be one. A `kind` would be a
 plugin-written string selecting which of the host's code runs; a field name is read
@@ -212,7 +246,8 @@ by the host's own parser and cannot be.
   options line by line so auto-play continues on the same line.
 - `season` (optional) is which season of a series the option belongs to, as
   an integer. The app lists a line's episodes in one headed section per
-  season, in the order the seasons are first seen; omit it for a title that
+  season, in the order the seasons are first seen but for season 0, its
+  specials, which are listed last; omit it for a title that
   isn't divided into seasons and the options are listed as one plain run.
   It groups only — the `label` should still say what the option is on its
   own, since the player's title bar and History show it with no heading
@@ -489,13 +524,13 @@ row in Settings, which is where a viewer goes to fix it — so keep it to one
 sentence that fits a row. And `unauthenticated(message)` is under those rules
 now too: the app used to drop it, which is why some plugins passed an id there. It is read twice as well, but on the Settings row it
 goes on a line of its own under the row's fixed status line rather than in place
-of it — *Login: Expired* for 低调影视, whose line is the one offering to log in
-again, and *Connection: Authentication failed* for any other source
+of it — *Login: Expired* for a source whose cookie login the host drives, and
+whose line is the one offering to log in again, and *Authentication failed* for any other source
 ; an `unauthenticated()` with no message leaves the row
 with the fixed line alone.
 
 **`unauthenticated(message, { signIn: false })` declines the host's sign-in.** For a
-plugin whose login a host runs (a `linkLogin`, or 低调影视's cookie login), every
+plugin whose login a host runs (a `linkLogin`, or a cookie login), every
 `unauthenticated` raised while the host holds no session is offered to the viewer as that
 sign-in, whatever it refused: the host cannot tell what a refusal was about. A `linkLogin`
 plugin can ask `yonto.session.linked()` whether one is held; a cookie login's plugin is not
@@ -625,8 +660,8 @@ has that server to solve this on.
   category id — doesn't exist on the source.
 - Raise `unauthenticated(message)` when the source's own session, cookie, or
   token has expired or was rejected, so the app can say so instead of showing
-  a generic error: *login has expired* for 低调影视, whose Settings row offers
-  to log in again, and *refused access* for any other source, which is sent
+  a generic error: *login has expired* for a source whose cookie login the host
+  drives, and whose Settings row offers to log in again, and *refused access* for any other source, which is sent
   to its editor. Pass a message saying what to do when editing the source
   can't fix it, since the message wins over that fallback. Where a host runs
   the source's login and the refusal is one it would not answer (a typed
@@ -683,10 +718,9 @@ has that server to solve this on.
   scraping, and **name the part of the source that failed rather than the source** — the
   headline above it is already `Can't reach <source>`, so a `reason` that opens with the
   source's name says it twice. `xptv-js` gets this right with `This source's website isn't available right now.`,
-  which names the part of the source that failed, its site rather than its program; `ddys`
-  and `iyingshi` both get it wrong today with
-  `低调影视暂时无法访问` and `爱影视暂时无法访问` under a headline that already said so
-.
+  which names the part of the source that failed, its site rather than its program. A plugin for
+  a site called 示例影视 would get it wrong with `示例影视暂时无法访问` under a headline
+  that already said so.
 
   Keep it short, but a second sentence earns its place when it says something only the
   plugin could know — that a source of several libraries has others to try, say, because
@@ -769,10 +803,10 @@ Such a source exports `getSubSources()`:
 ```json
 {
   "items": [
-    { "id": "suoni", "name": "索尼资源", "available": true },
-    { "id": "liangzi", "name": "量子资源", "available": false }
+    { "id": "site-a", "name": "甲资源", "available": true },
+    { "id": "site-b", "name": "乙资源", "available": false }
   ],
-  "activeId": "suoni"
+  "activeId": "site-a"
 }
 ```
 
@@ -874,10 +908,9 @@ What this deliberately does **not** promise is freshness. A cooldown that ended 
 because that is a fact the source already holds. A library that recovered early, or died
 since the source last spoke to it, is not — finding that out is a probe, one request per
 library, and that is `checkHealth`, which a host runs where a viewer is not waiting on a
-dialog. See `docs/design/2026-09-20-the-picker-asks-again.md` for why the cheap half is
-worth having on its own. That holds where a library is one request; where it is a
-third-party plugin to fetch and compile it does not, and the next subsection says what
-`checkHealth` answers instead.
+dialog. The cheap half is worth having on its own, since it costs no request. That holds where a
+library is one request; where it is a third-party plugin to fetch and compile it does not, and
+the next subsection says what `checkHealth` answers instead.
 
 Both are optional, and a source that is one library exports neither.
 **This is a plugin-only surface**: there is no `/v1/sub-sources`, because an HTTP provider
@@ -949,7 +982,7 @@ There is no exception: `plugins/tvbox`, which answered a bare `<up>/<total>` the
 with *Sites:*, was retired on 2026-09-24 and the frame went with it.
 Anything answering `12/14` puts `12/14` on the row, which is a number with no noun in
 the column a viewer scans for a verdict.
-Until #418 that did not matter, because `SettingsScreen.statusLine` gated the line that reads
+That did not matter at first, because `SettingsScreen.statusLine` gated the line that reads
 a summary on the plugin id and every other source's was computed, carried across the bridge
 and dropped into *Connection: OK*.
 
@@ -1030,7 +1063,8 @@ whose media is behind its own login has two ways to say so:
 
 - **`stream.headers`** — sent with that stream, by the player.
 - **`getImageHeaders()`**, optional — a flat `{name: value}` map sent with every image
-  this source returned.
+  this source returned. A `User-Agent` or `Referer` in it is sent in place of the ones the
+  host's image loader would guess (a browser's, and the image's own site).
 - **`onImageHeadersRefused(refused)`**, optional, contract 3 — the host telling this source
   that the headers it last gave were refused, handing back the map that went out. It
   answers `{"renewable": true|false}`: true when the next `getImageHeaders()` can win
@@ -1096,8 +1130,7 @@ Only what the manifest wrote, never the reach its config adds: a `url` field's h
 anything a `hostsFromConfig` or `runsFetchedCode` plugin may fetch, is somewhere the plugin
 may *ask*, not somewhere its viewer's token should follow the player. So an author whose
 stream's segments or redirects land on a CDN that wants the same headers lists that CDN in
-`allowedHosts`, where a review sees it. Nothing measured needs it today (taiav.com's
-playlist names segments on `v16cdn.snmovie.com`, which serves them without).
+`allowedHosts`, where a review sees it. Nothing measured needs it today.
 
 **A linked source's server credential goes on its posters and streams too, from the host.** For
 a plugin whose `linkLogin` the host runs (see *A login the viewer finishes elsewhere*), the
@@ -1401,6 +1434,14 @@ typed:
   is stored as `http://192.168.1.20:8096`, and `https://example.com/jellyfin/web/#/home` as
   `https://example.com/jellyfin`.
 
+**A `text` field may say it only takes ASCII.** `"ascii": true` on a `text` field (an id, a
+code, a hex string) has the editor ask for a Latin keyboard for it, whatever input method the
+viewer types their own language with: a Chinese keyboard otherwise composes the letters of a
+hex id into characters. It changes nothing about the value, which arrives as typed, and a
+field that may hold a name in the viewer's language does not carry it. It costs no contract
+version, since an older host drops the key and opens the viewer's own keyboard, and it is
+read on a `text` field alone.
+
 The editor says what it will store under the field as it is typed, and when a test fails
 because nothing answered there, it asks the same host on the other scheme and, where no port
 was typed, on `defaultPort` and none, and offers whichever answers. A test signs in, so an
@@ -1573,7 +1614,7 @@ A manifest that declares **`deviceProfile: true`** is handed what the device pla
 
 Contract 23 lets a source say where the viewer is in a title and send subtitle files beside a video, and lets a host hand the viewer's place back.
 Everything here is optional, and a source that sends none of it behaves as it always did.
-The apps read the state, and the Android apps offer the subtitles (#2000); nothing calls the three methods yet (#1995), so what a host does with them below is the contract that issue builds.
+The apps read the state and offer the subtitles, and call the three methods below where a plugin has them.
 The fields below are on the shapes both the HTTP contract and a plugin carry.
 The three methods are a plugin's only: an HTTP provider has no endpoint for them.
 
@@ -1644,14 +1685,14 @@ An array of at most 32 subtitle files beside the video:
 
 `url` and `label` are required. `language` is a BCP 47 tag, `forced` marks forced narrative, and `default` is the server's default.
 `mimeType` is `application/x-subrip`, `text/vtt` or `text/x-ssa`, and a missing one is read from the URL's extension; a file that is none of the three is dropped.
-**A subtitle's URL is kept only on the stream URL's own host or a host the manifest's `allowedHosts` names**, in canonical form as *What a host is* defines (a host only the viewer's config adds does not count), and any other is dropped (`doctor` warns of one it would drop; `conformance/subtitle-hosts.json` is the record both hosts are held to).
+**A subtitle's URL is kept only on the stream URL's own host or a host the manifest's `allowedHosts` names**, in canonical form as *What a host is* defines (a host only the viewer's config adds does not count), and any other is dropped; an HTTP provider has no manifest, so its subtitles are on the stream's host, at any port (`doctor` warns of one it would drop; `conformance/subtitle-hosts.json` is the record both hosts are held to).
 That holds a subtitle to the hosts the plugin declared, as its other requests are; it is not a guard against a stream pointing elsewhere, and it says nothing about the private-address floor, so a subtitle on a LAN host passes whenever its stream does.
 **A subtitle is fetched with the stream's `headers`**, under the stream's own rule, and has no headers of its own.
 Only the first 32 entries are read.
 An entry of any other wrong shape (a `url` that is not a string, `forced: "yes"`, a string where an object belongs) is dropped on its own, and a `subtitles` that is not an array means none, so a malformed entry never fails the stream.
 A subtitle that fails to load is dropped and the video plays on.
 SSA/ASS plays without its styling on Android.
-The Android apps offer them beside the file's own tracks; iOS, the Mac and the web read the field and offer none of them yet.
+Every app offers them beside the file's own tracks.
 
 ### `stream.segments`
 
@@ -2033,8 +2074,8 @@ refuses a manifest that declares one below that version.
 knowing how to tell "logged in" from "still on the form", which is a fact about one site
 that no manifest carries — so a host may answer a capability naming a site it knows and
 ignore every other, and the Android app does exactly that today.
-`contracts/driven-logins.json` lists the pages it drives, by capability type: a `cookieLogin`
-at `https://ddys.app`. `pointerLogin`, which was in the schema and deferred, is refused since
+`contracts/driven-logins.json` lists the pages it drives, by capability type: one site's, for a
+`cookieLogin`. `pointerLogin`, which was in the schema and deferred, is refused since
 contract 17: a type both hosts accepted and ignored was a trap, and a page that needs real clicks
 is what every host browser is already for.
 
@@ -2064,8 +2105,7 @@ so a challenge that passes the rules above shows as needing a check, and it hold
 clearance as below. The browser a viewer passes the check in, and the rerun that proves it,
 are the viewer phase, still to come, so nothing on a television writes a clearance yet.
 Declaring a `browserCheck` needs `contractVersion` 17 all the same, and it is what the install
-dialog discloses. See `docs/design/2026-09-23-a-challenge-the-viewer-clears.md`, and
-*`CHALLENGED` asks for a browser* above for how a plugin asks.
+dialog discloses. See *`CHALLENGED` asks for a browser* above for how a plugin asks.
 
 Once a viewer has passed a check at a site, `yonto.fetch` does three things on every hop to
 that site, by scheme and host exactly (on any port, as a browser scopes a cookie, but not a
@@ -2111,7 +2151,7 @@ the account's list of servers is and which of its fields is a credential or says
 the server, what a server at a typed address is asked about itself, and which header each credential
 goes in and how its value is written (`Bearer {credential}`, or the bare credential). A new service
 is a new entry there, and a changed one is an app release; a plugin chooses none of it, because a manifest that could name the fields could
-name the wrong ones. See `docs/design/2026-09-24-a-code-the-viewer-links.md`.
+name the wrong ones.
 
 **The host holds the account and talks to it alone.** The credential the sign-in wins is kept
 beside the profile, and goes on the host's own request for the account's servers and on nothing
@@ -2223,11 +2263,11 @@ two host-held credentials on one source with no merge rule. It refuses a call to
 A manifest says which of the two it is, in `provides`:
 
 ```json
-"provides": "source"        // this plugin is a source: ddys, iyingshi
+"provides": "source"        // this plugin is a source: one site, at an address it knows
 "provides": "source-type"   // this plugin is a kind of source: jellyfin, emby
 ```
 
-A **source** knows its own address. 低调影视 is one site, the manifest carries it as a
+A **source** knows its own address. It is one site, the manifest carries its address as a
 `siteUrl` default, and the form a viewer would be shown has nothing in it they could
 answer differently — so installing the plugin writes that profile and makes it active,
 having asked nothing. A **kind of source** lives only where its owner put it: a Jellyfin,
@@ -2435,17 +2475,19 @@ be proven to start and never proven to finish: a site that goes down and never c
 passes a suite written that way.
 
 The store's TTL is measured against the same clock, so a plugin and its store never
-disagree about the time. Most of a host's own deadlines are not: a redirect chain's budget
-and an engine interrupt are the host's business and stay on the real clock, or a test that
-froze this one would hang instead of timing out.
+disagree about the time. Most of a host's own deadlines are not: an engine interrupt, and
+each request's own timeout, are the host's business and stay on the real clock, or a test
+that froze this one would hang instead of timing out.
 
-**The call deadline is the exception, and reads this clock on purpose** — a rule measured
-in elapsed time can only be tested by a test that can wind the clock past it, and a
-deadline tested by sleeping is a deadline tested flakily. What that costs is named rather
-than hidden: a test that freezes this clock *during* a call does not get the deadline, and
-the call runs until something on the real clock ends it — the engine's interrupt on the
-Node host, the wall-clock ceiling on the device. Bounded, and slower than expected rather
-than hung.
+**The call deadline and a redirect chain's sixty seconds are the exceptions, and read this
+clock on purpose** — a rule measured in elapsed time can only be tested by a test that can
+wind the clock past it, and a deadline tested by sleeping is a deadline tested flakily. What
+that costs is named rather than hidden: a test that freezes this clock *during* a call gets
+neither deadline, and the call runs until something on the real clock ends it — the
+call's wall-clock ceiling, on either host. Bounded, and slower than expected rather than
+hung. The device also cuts each request at the call's end-by on the real clock, so a
+device clock that steps back mid-call (NTP settling after a TV boots) cannot hold a request
+past that ceiling, which would report a slow network as a stuck plugin.
 
 Both hosts take the clock the way they take a transport and a store, and the conformance
 suite runs them wound to the same instant — a host answering from its own wall clock reads
@@ -2800,7 +2842,7 @@ Two ways to add a real provider:
 
 1. **No new app code.** Stand up any HTTP service implementing this
    contract and add it as a source from the in-app Settings screen (Add
-   Source > Custom HTTP: server URL, optional auth token, Test Connection,
+   Source > Yonto-compatible server: server URL, optional auth token, Test Connection,
    Save) — no rebuild required, and it's saved as a named profile alongside
    any others so switching back and forth doesn't mean re-entering
    anything. This is the intended path — the provider is a black box

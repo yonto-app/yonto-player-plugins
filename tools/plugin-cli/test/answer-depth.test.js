@@ -44,3 +44,32 @@ test('an answer nests as deep as conformance/answer-depth/calls.json says, and n
     assert.equal(thrown.message, message.replaceAll('{limit}', limits.answerDepth), why);
   }
 });
+
+const engineOfPlugin = () => createEngine({
+  dir,
+  host: createHost({
+    manifest: loadManifest(dir),
+    config: {},
+    transport: { async request() { throw new Error('no requests in this plugin'); } },
+    storeDir: scratchDir('lp-answer-depth-'),
+    pluginDir: dir,
+  }),
+});
+
+test('a cyclic answer is the plugin\'s own failure, not a deep one', async () => {
+  await assert.rejects(() => engineOfPlugin().call('cyclic', []), (error) => {
+    assert.equal(error.code, 'METHOD_THREW');
+    assert.match(error.message, /circular/);
+    return true;
+  });
+});
+
+test('an answer of more values than the bound and none of them deep is read whole', async () => {
+  assert.deepEqual(await engineOfPlugin().call('wide', [200]), Array.from({ length: 200 }, () => [[]]));
+});
+
+test('a boxed value in the last level the bound allows is no level of its own', async () => {
+  let expected = [1];
+  for (let i = 1; i < limits.answerDepth; i++) expected = [expected];
+  assert.deepEqual(await engineOfPlugin().call('boxed', [limits.answerDepth]), expected);
+});

@@ -71,6 +71,9 @@ const BODY_LANDED_LATE = 'this response arrived after the call that fetched it h
 /** What a plugin is allowed to spend on one call — `JsLimits`, in JavaScript. */
 const MEMORY_BYTES = 160 * 1024 * 1024;
 
+/** Running past [MEMORY_BYTES], in the words the device uses (`JsRuntime.ranOutOfMemory`). */
+const RAN_OUT_OF_MEMORY = `the plugin ran out of the ${MEMORY_BYTES / (1024 * 1024)} MB of memory it may use`;
+
 // QuickJS's own stack limit, so plain runaway recursion is its `InternalError: stack
 // overflow`, with the plugin's frames, as on a device. Not the
 // device's 1 MB: from about 300 KB up this WASM build is deeper than Node's own stack, and on
@@ -322,6 +325,31 @@ if (raw.__host_sessionLinked) {
 // them, and a getter or a Proxy answers the same on both hosts.
 let plugin;
 const thrown = Object.create(null);
+
+// The answer's envelope, by a stringify that stops one level past the bound, as \`PluginRealm\`'s \`answered\` does on
+// the device: walked on, an answer deep enough overflows the stack first and says so instead.
+const TOO_DEEP_MARK = {};
+function answered(value) {
+  // The objects being written, outermost first: stringify hands a value over with the one holding it as \`this\`,
+  // so whatever lies past that one is finished. No prototype, so a plugin's setter on one never runs. A level of room past
+  // the host's own bound, since a boxed value counts here and is no level in the text.
+  const open = { __proto__: null };
+  let depth = 0;
+  try {
+    return stringify({ ok: true, value }, function (key, item) {
+      if (item !== null && typeof item === 'object') {
+        while (depth > 0 && open[depth - 1] !== this) depth--;
+        if (depth >= ${ANSWER_DEPTH + 2}) throw TOO_DEEP_MARK;
+        open[depth++] = item;
+      }
+      return item;
+    });
+  } catch (error) {
+    if (error === TOO_DEEP_MARK) return stringify({ ok: false, tooDeep: true });
+    throw error;
+  }
+}
+
 globalThis.__yontoInvoke = async (method, argsJson, call) => {
   const impl = plugin.default[method];
   if (typeof impl !== 'function') {
@@ -334,7 +362,7 @@ globalThis.__yontoInvoke = async (method, argsJson, call) => {
     thrown[call] = error;
     throw error;
   }
-  return stringify({ ok: true, value });
+  return answered(value);
 };
 globalThis.__yontoRefusal = (call, read) => {
   const error = thrown[call];
@@ -421,6 +449,11 @@ export function fetchRequest(requestJson) {
  */
 function interrupted(thrown) {
   return thrown?.name === 'InternalError' && thrown?.message === 'interrupted';
+}
+
+/** Whether QuickJS stopped the plugin at its memory limit: its own words, as the device reads them. */
+function outOfMemory(thrown) {
+  return thrown?.name === 'InternalError' && thrown?.message === 'out of memory';
 }
 
 /** What a run the interrupt cut says, whatever the plugin's code left half-read. */
@@ -989,6 +1022,7 @@ export function createEngine({
       return new PluginError(Code.TIMEOUT,
         `${method} did not finish within ${timeoutMs} ms of JavaScript`, { method, timeoutMs });
     }
+    if (outOfMemory(cause)) return new PluginError(Code.METHOD_THREW, `${method} threw: ${RAN_OUT_OF_MEMORY}`, { method });
     // Plugin text crossing into the host, with every held credential taken out.
     const message = redact(messageOf(cause));
     const stack = redact(authors(cause?.stack ?? ''));
@@ -1013,6 +1047,7 @@ export function createEngine({
     }
     if (answer === null || typeof answer !== 'object') throw new PluginError(Code.METHOD_THREW, NOT_JSON, { method });
     if (answer.ok === true) return answer.value;
+    if (answer.tooDeep === true) throw new PluginError(Code.METHOD_THREW, TOO_DEEP, { method });
     // The wrapper's own verdict, as `__yontoCall`'s is on the device.
     if (answer.code === Code.MISSING_EXPORT) throw new PluginError(Code.MISSING_EXPORT, messageOf(answer), { method });
     throw asPluginError(answer, method);

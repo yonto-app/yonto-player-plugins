@@ -63,7 +63,7 @@ npm test --prefix tools/plugin-cli
 
 Yonto's own plugins are published as releases of this repository, one release per plugin.
 `https://github.com/yonto-app/yonto-player-plugins/releases/download/<id>/<id>.zip` always serves the current build, and `<id>-<version>.zip` beside it never changes, with a `.sha256` next to each.
-In Yonto Player, choose **Settings**, **Advanced**, **Plugins**, **Install from URL** and paste the address; the app shows what the plugin may reach before anything runs.
+In Yonto Player, choose **Settings**, **Advanced**, **Plugins**, **Add from a link** and paste the address; the app shows what the plugin may reach before anything runs.
 The `index` release holds `index.json`, a repo listing every plugin, which **Settings**, **Advanced**, **Repos** takes.
 
 ## Reading this repository

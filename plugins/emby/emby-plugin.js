@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "emby",
   "name": "Emby",
-  "version": "1.19.5",
+  "version": "1.19.6",
   "contractVersion": 36,
   "description": "An Emby media server, reached with an ordinary login or with a server-generated API key. Not affiliated with Emby.",
   "probeQuery": "pattern",
@@ -40,7 +40,8 @@
     {
       "id": "userId",
       "label": "User ID (only with an API key)",
-      "type": "text"
+      "type": "text",
+      "ascii": true
     }
   ],
   "capabilities": [],

@@ -113,6 +113,12 @@
           "required": { "type": "boolean", "default": false },
           "default": { "type": "string" },
           "placeholder": { "type": "string", "minLength": 1 },
+          "ascii": {
+            "$comment": "A text field's alone. Read by the form, which opens an English keyboard for it; an older host drops the key and opens the viewer's own keyboard, so it costs no contract version.",
+            "description": "The field only ever takes ASCII (an id, a code), so the form opens a Latin keyboard for it whatever the viewer's input method is.",
+            "type": "boolean",
+            "default": false
+          },
           "defaultPort": {
             "$comment": "A url field's alone, like the two below. Read by the form, which adds it to an address typed with neither a scheme nor a port; an older host drops the key and saves the address as typed, so it costs no contract version.",
             "description": "The port the server usually listens on (8096 for Jellyfin), added to an address typed without a scheme or a port.",

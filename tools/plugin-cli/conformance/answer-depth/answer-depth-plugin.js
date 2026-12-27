@@ -19,5 +19,9 @@ const nested = (depth) => {
 export default {
   async getCategories() { return [{ id: 'a', name: 'A' }]; },
   async nested(depth) { return nested(depth); },
+  async shared() { const leaf = [[1]]; return [leaf, [[[leaf]]], leaf]; },
+  async boxed(depth) { let value = [new Number(1)]; for (let i = 1; i < depth; i++) value = [value]; return value; },
+  async wide(count) { return Array.from({ length: count }, () => [[]]); },
+  async cyclic() { const value = []; value.push(value); return value; },
   async ok() { return 'still here'; },
 };

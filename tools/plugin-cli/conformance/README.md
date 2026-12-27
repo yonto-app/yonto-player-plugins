@@ -120,6 +120,7 @@ The CLI's `src/host/fetch.js`, live transport and engine read them, `ResponseBod
 ## `answer-depth/`
 
 How deep a call's answer may nest: as deep as `limits.json`'s `answerDepth` is read, and one level deeper is `METHOD_THREW` in the device's sentence, refused before either host parses it, and the call after answers.
+An answer far deeper than either host's stack lets `JSON.stringify` write is refused in the same words, since each realm's stringify stops one level past the bound.
 It exists because on iOS reading an answer 300 deep on a coroutine's small stack killed the app, which Kotlin/Native cannot catch.
 `calls.json` is the record, run in order on one runtime, and `answer-depth-plugin.js` the plugin; `test/answer-depth.test.js` walks it through the CLI's engine and `PluginAnswerDepthRecordTest` through the device's runtime.
 

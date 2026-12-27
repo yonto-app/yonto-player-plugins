@@ -158,6 +158,7 @@ export function createHost({
       transport,
       requests,
       linkSession: session,
+      now,
       callSignal: () => callRequests.signal,
     }))),
     store: boundedStore(createStore({ dir: storeDir, now }), bounded),
