@@ -385,6 +385,18 @@ test('declaring parallel calls justifies the version that has them without requi
   assert.deepEqual(undeclared.mayDeclare, []);
 });
 
+test('exporting folders justifies the version that has them without requiring it, so an older app still runs the plugin', async () => {
+  const source = { 'demo-plugin.js': 'export default { async getCategories() { return []; }, async getFolder() { return {}; } };' };
+
+  const declared = await contractVersionOf(source, { browsesFolders: true });
+  const undeclared = await contractVersionOf(source, {});
+
+  assert.equal(declared.required, 1);
+  assert.ok(declared.exports.includes('getFolder'));
+  assert.deepEqual(declared.mayDeclare, [{ name: MANIFEST_FACTS.BROWSES_FOLDERS, version: 39 }]);
+  assert.deepEqual(undeclared.mayDeclare, []);
+});
+
 // The third, and the one where "the source says nothing" is not a limitation of the scan
 // but the permanent condition: the code this declares is downloaded while the plugin runs,
 // so it is never in anything this could read.

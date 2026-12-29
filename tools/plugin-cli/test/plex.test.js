@@ -1712,3 +1712,75 @@ test('a version says its codec and the sound its part selects, DTS-HD MA by its 
     'Atmos named on a DTS track leaves it DTS-HD MA',
   );
 });
+
+// Browse's Folders (contract 39), in the shape 1.43 answered (Docker, 2026-12-27), fields the plugin does not read left out.
+const folderOf = (id, title) => ({ key: `/library/sections/1/folder?parent=${id}`, title });
+const fileOf = (id, file, extra) => ({
+  key: `/library/metadata/${id}`, ratingKey: String(id), type: 'movie', title: `Title ${id}`, addedAt: 1798355238,
+  Media: [{ id, Part: [{ id, key: `/library/parts/${id}/1798355238/file.mkv`, file, size: 7219620 }] }], ...extra,
+});
+const container = (Metadata, totalSize = Metadata.length) => ({ MediaContainer: { size: Metadata.length, totalSize, offset: 0, Metadata } });
+
+test('folders start at the libraries Browse lists, on the picked server', async () => {
+  const { engine } = replayed();
+
+  assert.deepEqual(await engine.call('getFolder', [{}]), { folders: [{ id: '/library/sections/1/folder', name: 'Movies' }, { id: '/library/sections/2/folder', name: 'TV Shows' }] });
+});
+
+test('a folder lists its folders and its files by name, an episode under its show and that show\'s rating', async () => {
+  const { engine, sent } = routed([['/library/sections/1/folder', container([
+    folderOf(3, 'Boxed'),
+    fileOf(1, '/data/Films/Loose Film (2018).mkv', { contentRating: 'PG' }),
+    fileOf(8, 'D:\\TV\\Lighthouse S01E01.mkv', { type: 'episode', grandparentRatingKey: '6', contentRating: 'TV-14' }),
+    // A server that names no file, a track, and a title with no file left.
+    fileOf(9, undefined), fileOf(10, '/data/song.flac', { type: 'track' }), fileOf(11, '/data/gone.mkv', { Media: [] }),
+  ])]]);
+
+  const answer = await engine.call('getFolder', [{ folderId: '/library/sections/1/folder' }]);
+
+  const file = { size: 7219620, modifiedAt: '2026-12-27T07:07:18.000Z' };
+  assert.deepEqual(answer, {
+    folders: [{ id: '/library/sections/1/folder?parent=3', name: 'Boxed' }],
+    videos: [
+      { mediaId: '1', optionId: '1', name: 'Loose Film (2018).mkv', rating: 'PG', ...file },
+      { mediaId: '6', optionId: '8', name: 'Lighthouse S01E01.mkv', rating: 'TV-14', ...file },
+      { mediaId: '9', optionId: '9', name: 'Title 9', ...file },
+    ],
+  });
+  await engine.call('getFolder', [{ folderId: answer.folders[0].id }]);
+  assert.equal(new URL(sent.at(-1).url).searchParams.get('parent'), '3');
+});
+
+test('a long folder is read on by its cursor, each page asked for by its size, which a later Plex insists on', async () => {
+  const { engine, sent } = routed([['/library/sections/1/folder', container(Array.from({ length: 500 }, (_, n) => fileOf(n + 1, `/data/${n}.mkv`)), 1000)]]);
+  const page = (cursor) => engine.call('getFolder', [{ folderId: '/library/sections/1/folder', ...(cursor && { cursor }) }]);
+
+  const first = await page();
+  const second = await page(first.nextCursor);
+
+  assert.equal(first.videos.length, 500);
+  assert.equal('nextCursor' in second, false);
+  assert.deepEqual(sent.map(({ url }) => ['Start', 'Size'].map((of) => new URL(url).searchParams.get(`X-Plex-Container-${of}`))), [['0', '500'], ['500', '500']]);
+});
+
+// As a real server answered for a folder deleted and rescanned, which is what it answers for an empty one.
+test('a folder that is gone reads as empty, a library that is gone says so, and an id that is no folder is never asked for', async () => {
+  const { engine, sent } = routed([['/library/sections/1/folder', container([])]]);
+  const opened = (folderId) => engine.call('getFolder', [{ folderId }]);
+
+  assert.deepEqual(await opened('/library/sections/1/folder?parent=99'), { folders: [], videos: [] });
+  await assert.rejects(opened('/library/sections/99/folder'), { code: 'NOT_FOUND' });
+  assert.equal(sent.length, 2);
+  for (const id of ['/library/sections/1/all', '/library/sections/1/folder?parent=3&X-Plex-Token=x', '/accounts', '7']) await assert.rejects(opened(id), { code: 'NOT_FOUND' });
+  assert.equal(sent.length, 2);
+});
+
+test('a shared server\'s folders are its own, opened there', async () => {
+  const { engine, servers } = linked({ subSource: NEIGHBOUR.id });
+  const { folders } = await engine.call('getFolder', [{}]);
+  await engine.call('getFolder', [{ folderId: folders[0].id }]).catch(() => {});
+
+  assert.equal(folders[0].id, `${NEIGHBOUR.id}|/library/sections/1/folder`);
+  assert.ok(servers.calls.at(-1).url.startsWith(`${NEIGHBOUR_REMOTE}/library/sections/1/folder?`), servers.calls.at(-1).url);
+  assert.ok(servers.calls.every((c) => baseOf(c.url) === NEIGHBOUR_REMOTE));
+});

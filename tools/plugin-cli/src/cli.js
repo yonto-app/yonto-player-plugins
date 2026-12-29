@@ -523,6 +523,16 @@ async function lint(dir) {
       { dir });
   }
 
+  // The app offers Folders by the declaration, before the plugin runs, so either half alone is a
+  // switch that opens on an error or folders nobody can see.
+  if (surface.exports.includes('getFolder') !== (manifest.browsesFolders === true)) {
+    throw new PluginError(Code.MANIFEST_INVALID,
+      manifest.browsesFolders === true
+        ? 'browsesFolders is declared and getFolder is not exported — the app would offer folders it cannot open'
+        : 'getFolder is exported and browsesFolders is not declared — the app offers folders only for a plugin that declares it',
+      { dir });
+  }
+
   // A picker whose answer nothing reads. `getSubSources` offers a viewer a choice, and
   // `yonto.subSource()` is the only way that choice comes back — so a plugin exporting one
   // without reading the other gives a television a list, takes the pick, rebuilds the source
@@ -978,11 +988,9 @@ async function main() {
   try {
     switch (command) {
       case 'init':
-        process.exit(init(rest));
-        break;
+        return init(rest);
       case 'lint':
-        process.exit(await lint(args[0] ?? process.cwd()));
-        break;
+        return await lint(args[0] ?? process.cwd());
       case 'run': {
         // The directory is optional, as it is for every other command, so the first
         // argument is one only if it is a directory: otherwise it is the method, which needs
@@ -995,42 +1003,44 @@ async function main() {
         }
         const [method, ...rawArgs] = dirGiven ? args.slice(1) : args;
         if (method === undefined) throw new UsageError('run needs a method: run [dir] <method> [args...]');
-        process.exit(await run(dirGiven ? args[0] : process.cwd(), method, rawArgs, flags));
-        break;
+        return await run(dirGiven ? args[0] : process.cwd(), method, rawArgs, flags);
       }
       case 'doctor':
-        process.exit(await (isAddress(args[0]) ? doctorRepo(args[0], flags) : doctor(args[0] ?? process.cwd(), flags)));
-        break;
+        return await (isAddress(args[0]) ? doctorRepo(args[0], flags) : doctor(args[0] ?? process.cwd(), flags));
       case 'link':
-        process.exit(await link(args[0] ?? process.cwd()));
-        break;
+        return await link(args[0] ?? process.cwd());
       case 'bundle':
-        process.exit(await bundle(args[0] ?? process.cwd()));
-        break;
+        return await bundle(args[0] ?? process.cwd());
       case 'index':
-        process.exit(await index(rest));
-        break;
+        return await index(rest);
       case '--help':
       case 'help':
         console.log(USAGE);
-        process.exit(0);
-        break;
+        return 0;
       default:
         console.error(USAGE);
-        process.exit(2);
+        return 2;
     }
   } catch (error) {
     if (error instanceof UsageError) {
       console.error(`✗ ${error.message}`);
-      process.exit(2);
+      return 2;
     }
     if (error instanceof PluginError) {
       console.error(`✗ ${error.code}  ${error.message}`);
       for (const e of error.detail.errors ?? []) console.error(`                    ${e.message}`);
-      process.exit(1);
+      return 1;
     }
     throw error;
   }
 }
 
-main().catch((error) => { console.error(error); process.exit(1); });
+// A pipe takes what is printed a piece at a time, and an exit drops the rest: a long answer read by another program ended
+// at 64 KB. One that stops reading, as `head` does, is no failure, and the command's own exit code stands.
+for (const stream of [process.stdout, process.stderr]) stream.on('error', (error) => { if (error.code !== 'EPIPE') throw error; });
+const written = (stream) => new Promise((done) => { stream.write('', done); });
+
+main().catch((error) => { console.error(error); return 1; }).then(async (code) => {
+  await Promise.all([written(process.stdout), written(process.stderr)]);
+  process.exit(code);
+});

@@ -57,6 +57,7 @@ Everything past a link is **unverified**: no Plex account exists, so the resourc
 | `getMediaDetail` | `GET /library/metadata/{ratingKey}?includeMarkers=1`, plus `/allLeaves` for a show's episodes; a film's version and each episode a `track` |
 | `getStream` | `GET /library/metadata/{ratingKey}?includeMarkers=1` of the film or episode, for its part, its subtitle files and its markers; with the device, then `GET /` and `GET /video/:/transcode/universal/decision` |
 | `search` | `GET /hubs/search?query&limit=50`, keeping the `movie` and `show` hubs |
+| `getFolder` | the sections for the root, else `GET /library/sections/{key}/folder?parent&X-Plex-Container-Start&X-Plex-Container-Size` |
 | `getContinueWatching` | `GET /library/onDeck`: an episode is its show's summary with `optionId` the episode, a movie as it is |
 | `reportPlayback` | `GET /:/timeline?identifier&ratingKey&key=/library/metadata/<rk>&state=playing\|paused\|stopped&time&duration` (ms), and `X-Plex-Session-Identifier` for a play the server decided; a `stop` with `finished` then `GET /:/scrobble?identifier&key=<rk>`, so the last word is watched |
 | `setPlayed` | `GET /:/scrobble` or `/:/unscrobble` with `identifier=com.plexapp.plugins.library&key=<rk>` |
@@ -88,6 +89,23 @@ an earlier issue. The shape is the one Jellyfin's and Emby's box sets and playli
 - An empty list is not offered (`childCount`, which Plex sends as a string, and `leafCount`), nor a playlist whose `playlistType` is not `video`. Two collections of one name, which two sections may have, are told apart as `Marvel (Movies)`.
 - The lists are read with `ask`, so a server that refuses or drops them leaves its sections as they were, without Collections or Playlists, and is not a login refused; nor is a shared server's connection let go when it has answered the same call (`target.answered`). A list request that hangs does hold the call up, as any request does on a device. A list's own titles are read with `get`, like a section's.
 - **Not seen on a real server.** The calls and fields are from Plex's API documentation and python-plexapi's source, with `/library/collections/{id}/children` (a collection's own `key`, smart ones included) rather than the newer `/items`. The fixtures wrap recorded items in hand-written containers. Unseen: whether the paging arguments page these two calls as they do a section (a server ignoring them answers it all at once, which is read as the end), whether `includeGuids` is read there, and what a shared server's lists look like to a friend.
+
+## Folders (2026-12-27)
+
+Browse's Folders: the manifest declares `browsesFolders` and still 23, since a library plays without them.
+The call is Plex Web's own *By Folder* and python-plexapi's; Plex's published API leaves it out.
+The root is the libraries `getCategories` lists. A folder's id is the server and the folder's own `key` (`/library/sections/1/folder?parent=3`), and an id of any other shape is `notFound` without a request, since it goes into the address.
+A film and an episode are videos named by their part's `file`, or by their title where the server names none.
+An episode's `mediaId` is its show, and it carries its show's `contentRating` itself. A film with several versions is one row, the first one's.
+
+Checked against an unclaimed Plex Media Server 1.43.6 in Docker:
+
+- **A film in a folder of its own is listed as the folder**, with the film inside. A show and a season are plain folders, with nothing that says which title they are, so an age limit weighs only the episodes in them.
+- Two files of one film are two films until the server matches them online, so each is its own row.
+- A folder is paged by the container's start and size, and answers `totalSize`. Without a size the server logs that the call will be a 400 in a later version, so one is always sent.
+- **A folder that is gone answers 200 and empty**, exactly as an empty one does, so it reads as empty. One deleted from the disk still listed its film until the server scanned again. Only a library that is gone is a 404.
+
+Not seen, for want of an account: a shared server's folders, and whether it tells a friend its files' names.
 
 ## Play state (contract 23)
 
@@ -201,10 +219,12 @@ For collections and playlists five fixtures are **NOT RECORDINGS**: `get-cace85f
 To record again, run a server the same way and add the libraries through the API:
 
 ```sh
-docker run -d --name plex -p 18400:32400 plexinc/pms-docker
+docker run -d --name plex -p 127.0.0.1:18400:32400 --dns 127.0.0.1 -v <your clips>:/data:ro plexinc/pms-docker
 curl -X POST -H 'Accept: application/json' \
   'http://127.0.0.1:18400/library/sections?name=Movies&type=movie&agent=tv.plex.agents.movie&scanner=Plex%20Movie&language=en-US&location=/data/Movies'
 ```
+
+It needs no account: an unclaimed server answers without a sign-in. `--dns 127.0.0.1` keeps it from looking anything up online, at the cost of a slow scan while each lookup fails.
 
 The TV library is the same call with `type=show`, `agent=tv.plex.agents.series` and `scanner=Plex%20TV%20Series`.
 For segments the three metadata fixtures (`/library/metadata/1`, `/3` and `/6`) were re-keyed by hand to `?includeMarkers=1`, and the film's and the first episode's answers gained a `Marker` array written in the shape python-plexapi documents (an intro, a final credits marker and a `commercial` one on the film), not recorded.

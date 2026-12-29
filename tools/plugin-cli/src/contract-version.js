@@ -27,7 +27,7 @@ const since = (name) => RECORD.since[name] ?? 1;
 
 /** The record's name for a `cookieLogin` whose session the host holds — see
  *  [MANIFEST_FACTS], which is where that is spelled out. */
-const { HOST_HELD_LOGIN, CATALOGS_ARE_REMOTE, RUNS_FETCHED_CODE, PLAYBACK_TOKENS, BROWSER_CHECK, LINK_LOGIN, PARALLEL_CALLS } =
+const { HOST_HELD_LOGIN, CATALOGS_ARE_REMOTE, RUNS_FETCHED_CODE, PLAYBACK_TOKENS, BROWSER_CHECK, LINK_LOGIN, PARALLEL_CALLS, BROWSES_FOLDERS } =
   MANIFEST_FACTS;
 
 // A `yonto` that is not read through: `const { now } = yonto`, a spread of it, a
@@ -407,8 +407,11 @@ export async function contractVersionOf(sources, manifest = null, entry = null) 
       .filter((field) => exports.includes(field.split('.')[0]))
       .map((field) => ({ name: field, version: since(field) })),
     // Manifest facts that justify their version without requiring it: an older app drops `parallelCalls` and runs
-    // every call alone, as it always did.
-    mayDeclare: (manifest?.parallelCalls ?? 1) > 1 ? [{ name: PARALLEL_CALLS, version: since(PARALLEL_CALLS) }] : [],
+    // every call alone, as it always did, or drops `browsesFolders` and shows the library without its folders.
+    mayDeclare: [
+      ...((manifest?.parallelCalls ?? 1) > 1 ? [PARALLEL_CALLS] : []),
+      ...(manifest?.browsesFolders === true ? [BROWSES_FOLDERS] : []),
+    ].map((name) => ({ name, version: since(name) })),
     // What forced the answer, so a report can name the thing to change rather than only
     // the number to write.
     reasons: placed.filter((u) => u.version > 1),

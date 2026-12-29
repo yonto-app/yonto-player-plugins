@@ -11,6 +11,8 @@ export const METHODS = [
   // Its argument comes out of another step's answer — a `track` off a `getMediaDetail` —
   // and `doctor` walks this list in order, so it has to sit after that one.
   'getStream',
+  // No version of its own either: `browsesFolders` says a plugin has it, and an older app never asks.
+  'getFolder',
   // Exported methods of contract 23. `doctor` calls the two readers and never the writer, and
   // `getSubSources` stays last for the reason below.
   'getContinueWatching', 'reportPlayback', 'setPlayed',
@@ -82,6 +84,7 @@ export const MANIFEST_FACTS = {
   BROWSER_CHECK: 'browserCheck',
   LINK_LOGIN: 'linkLogin',
   PARALLEL_CALLS: 'parallelCalls',
+  BROWSES_FOLDERS: 'browsesFolders',
 };
 
 /**

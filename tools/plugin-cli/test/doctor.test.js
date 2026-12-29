@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NOT_LOGGED_IN, readsAtOnce, runDoctor, runReadsAtOnce } from '../src/doctor.js';
+import { FOLDER_VIDEO_STEP, NOT_LOGGED_IN, readsAtOnce, runDoctor, runReadsAtOnce } from '../src/doctor.js';
 import { Code, PluginError } from '../src/errors.js';
 
 function fakeEngine(impl) {
@@ -1244,4 +1244,67 @@ test('a read at once that throws fails with what it threw', async () => {
   assert.equal(step.ok, false);
   assert.equal(step.code, Code.UNAVAILABLE);
   assert.equal(step.message, 'the store was empty');
+});
+
+/** What the step after `getFolder` says of [folders], keyed by folder id and cursor, over a title with [options]. */
+async function folderVideoStep(folders, options = [{ id: 'one', label: 'One', stream: { url: 'https://h.tv/1.mp4' } }]) {
+  const asked = [];
+  const engine = fakeEngine({
+    ...healthy,
+    getMediaDetail: (id) => ({ id, title: id, playbackOptions: options }),
+    getFolder: ({ folderId = '', cursor }) => {
+      asked.push([folderId, cursor].filter((part) => part !== undefined).join('?'));
+      return folders[asked.at(-1)];
+    },
+  });
+  const report = await runDoctor({ engine, requests: [], query: '庆余年' });
+  return { asked, step: report.steps.find((each) => each.method === FOLDER_VIDEO_STEP) };
+}
+
+test('the first video under the folders is looked for level by level, and has to be an option of its title', async () => {
+  const tree = (video) => ({
+    '': { folders: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }] },
+    a: { folders: [{ id: 'a/1', name: '1' }] },
+    'a/1': {},
+    b: { videos: [{ mediaId: 'm', name: 'M.mkv', ...video }] },
+  });
+
+  const found = await folderVideoStep(tree({ optionId: 'one' }));
+  assert.equal(found.step.ok, true);
+  assert.deepEqual(found.asked, ['', 'a', 'a/1', 'b']);
+
+  const other = await folderVideoStep(tree({ optionId: 'two' }));
+  assert.equal(other.step.code, Code.RESULT_INVALID);
+  assert.match(other.step.message, /"M.mkv" names option "two", which its title does not have/);
+});
+
+test('a video that names no option is fine for a title with one, and refused for a title with several', async () => {
+  const folders = { '': { videos: [{ mediaId: 'm', name: 'M.mkv' }] } };
+  const option = (id) => ({ id, label: id, stream: { url: `https://h.tv/${id}.mp4` } });
+
+  assert.equal((await folderVideoStep(folders)).step.ok, true);
+  const several = await folderVideoStep(folders, [option('one'), option('two')]);
+  assert.equal(several.step.ok, false);
+  assert.match(several.step.message, /names no optionId and its title has 2 options/);
+});
+
+test('a folder in parts is read on, and one that goes round is refused', async () => {
+  const first = { videos: [{ mediaId: 'm', name: 'M.mkv' }], nextCursor: 'x' };
+
+  const ended = await folderVideoStep({ '': first, '?x': { videos: [] } });
+  assert.equal(ended.step.ok, true);
+  assert.deepEqual(ended.asked, ['', '?x']);
+
+  const round = await folderVideoStep({ '': first, '?x': first });
+  assert.equal(round.step.ok, false);
+  assert.match(round.step.message, /handed back the cursor it was given/);
+});
+
+test('folders with no video in reach pass, without reading for ever', async () => {
+  const engine = fakeEngine({ ...healthy, getFolder: () => ({ folders: [{ id: 'deeper', name: 'Deeper' }] }) });
+  const report = await runDoctor({ engine, requests: [], query: '庆余年' });
+  const step = report.steps.find((each) => each.method === FOLDER_VIDEO_STEP);
+
+  assert.equal(step.ok, true);
+  assert.match(step.message, /no video in the first 21 answers/);
 });

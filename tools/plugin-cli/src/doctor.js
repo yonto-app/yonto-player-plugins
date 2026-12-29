@@ -11,6 +11,12 @@ export const READS_AT_ONCE_STEP = 'reads at once';
 /** The label of the step that asks for a list's second page. */
 export const NEXT_PAGE_STEP = 'getMediaList (next page)';
 
+/** The label of the step that looks for a video in the folders and checks it is one its title can play. */
+export const FOLDER_VIDEO_STEP = 'getFolder (first video)';
+
+// How many more times that step asks for a folder before it gives up on finding a video.
+const FOLDERS_ASKED = 20;
+
 // Methods the app calls but a plugin may legitimately omit. Read from `contract.js`, which
 // reads the record — a list kept twice drifts and this one had: `getFilters` was missing
 // from it, so `doctor` refused a plugin the device runs, and 爱影视 carried a dead
@@ -170,6 +176,8 @@ export async function runDoctor({
     // The token this source itself issued, never one composed here: it is opaque, and a
     // host that made one up would be asking a question no source can answer.
     getStream: () => [trackToken],
+    // The source's root: an object with nothing in it, which is how a television opens it.
+    getFolder: () => [{}],
     getContinueWatching: () => [],
     getSourceName: () => [],
   };
@@ -296,6 +304,7 @@ export async function runDoctor({
       const next = await nextPage(engine, categoryId, result, pagination, requests);
       if (next) record(next);
     }
+    if (method === 'getFolder') record(await folderVideo(engine, result, requests));
   }
 
   return { steps, sourceWarnings, categories, ok: steps.every((s) => s.ok) };
@@ -383,6 +392,68 @@ async function nextPage(engine, categoryId, first, pagination, requests) {
       message: 'page 2 handed back the same cursor it was given — a television stops paging there, two pages in' });
   }
   return done({ ok: true, code: null, message: describe(method, result), warnings: warningsFor(method, result) });
+}
+
+/**
+ * The first video under the folders, checked against its title as pressing it on a television is: the title is read, and
+ * the option `optionId` names is what plays. One that names no option of the title opens the title's page instead, which
+ * is what this is here to catch. The first `nextCursor` met is followed too, since a folder is shown only once all of it
+ * has been read.
+ */
+async function folderVideo(engine, root, requests) {
+  const started = Date.now();
+  const before = requests.length;
+  const done = (fields) => ({ method: FOLDER_VIDEO_STEP, skipped: false, code: null, ms: Date.now() - started,
+    requests: requests.length - before, ...fields });
+  const invalid = (message) => done({ ok: false, code: Code.RESULT_INVALID, message });
+  const ask = async (method, argument) => {
+    const result = await engine.call(method, [argument]);
+    const { valid, errors } = validateResult(method, result);
+    if (!valid) throw new PluginError(Code.RESULT_INVALID, `${method}(${JSON.stringify(argument)}): ${errors.map((e) => e.message).join('; ')}`);
+    return result;
+  };
+
+  let video = null;
+  let pagesFollowed = 0;
+  let asked = 0;
+  try {
+    const waiting = [{ page: root }];
+    while (waiting.length > 0 && (video === null || waiting[0].cursor !== undefined) && asked < FOLDERS_ASKED) {
+      const { folderId, cursor, page: known } = waiting.shift();
+      if (known === undefined) asked += 1;
+      const page = known ?? await ask('getFolder', { ...(folderId !== undefined && { folderId }), ...(cursor !== undefined && { cursor }) });
+      video ??= page.videos?.[0] ?? null;
+      const next = cursorOf(page);
+      if (next !== null && next === cursor) {
+        return invalid('a folder handed back the cursor it was given — a television reads that folder as failed');
+      }
+      const inside = (page.folders ?? []).map((folder) => ({ folderId: folder.id }));
+      if (next !== null && (video === null || pagesFollowed === 0)) {
+        pagesFollowed += 1;
+        waiting.unshift({ folderId, cursor: next }, ...inside);
+      } else {
+        waiting.unshift(...inside);
+      }
+    }
+    if (video === null) return done({ ok: true, message: `no video in the first ${asked + 1} answer${asked === 0 ? '' : 's'}` });
+
+    const options = (await ask('getMediaDetail', video.mediaId)).playbackOptions ?? [];
+    if (video.optionId === undefined && options.length !== 1) {
+      return invalid(`"${video.name}" names no optionId and its title has ${options.length} options — ` +
+        'a television cannot tell which one it is, and opens the title\'s page');
+    }
+    if (video.optionId !== undefined && !options.some((option) => option.id === video.optionId)) {
+      return invalid(`"${video.name}" names option ${JSON.stringify(video.optionId)}, which its title does not have — ` +
+        'a television opens the title\'s page rather than play something else');
+    }
+    return done({ ok: true, message: `"${video.name}" is an option of its title` });
+  } catch (error) {
+    const failure = asFailure(error);
+    if (failure.code === Code.NO_FIXTURE || requests.slice(before).some((request) => request.code === Code.NO_FIXTURE)) {
+      return done({ ok: true, skipped: true, message: 'skipped — no fixture recorded for its folders; run with --record to check a video' });
+    }
+    return done({ ok: false, code: failure.code, message: failure.message, signIn: failure.signIn, detail: failure.detail });
+  }
 }
 
 /**
@@ -483,6 +554,9 @@ function shapesOf(method, result) {
       return (result.items ?? []).map((summary) => ['summary', summary]);
     case 'getSubSources':
       return (result.items ?? []).map((subSource) => ['subSource', subSource]);
+    case 'getFolder':
+      return [...(result.folders ?? []).map((folder) => ['folder', folder]),
+        ...(result.videos ?? []).map((video) => ['folderVideo', video])];
     case 'checkHealth':
       return [['health', result]];
     default:
@@ -581,6 +655,11 @@ function describe(method, result) {
     const down = items.filter((item) => item.available === false).length;
     return `${items.length} ${items.length === 1 ? 'library' : 'libraries'}` +
       `${down === 0 ? '' : ` (${down} unavailable)`}, reading ${active ? active.name : 'none'}`;
+  }
+  if (method === 'getFolder') {
+    const counted = (count, what) => `${count} ${what}${count === 1 ? '' : 's'}`;
+    return `${counted(result.folders?.length ?? 0, 'folder')}, ${counted(result.videos?.length ?? 0, 'video')}` +
+      `${cursorOf(result) === null ? '' : ', one more page'}`;
   }
   if (method === 'getSourceName') return result?.name ? `named ${result.name}` : 'no name of its own';
   if (method === 'getContinueWatching') {

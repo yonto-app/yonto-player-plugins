@@ -596,3 +596,151 @@ test('a film says its codec and its default sound, Jellyfin\'s spatial format or
   assert.deepEqual((await soundOf([{ Type: 'Audio', Codec: 'truehd', Channels: 8, AudioSpatialFormat: 'DolbyAtmos' }])).audio, { codec: 'truehd', channels: 8, variant: 'atmos' });
   assert.equal((await soundOf([{ Type: 'Video', Codec: 'mpeg2video', Width: 720, Height: 576 }])).video.codec, undefined);
 });
+
+// Browse's Folders (contract 39), in the shape Jellyfin 12.4 answered (Docker, 2026-12-27), fields the plugin does not read left out.
+const FOLDER_VIEWS = [
+  { Id: 'films', Name: 'Films', Type: 'CollectionFolder', CollectionType: 'movies' },
+  { Id: 'shows', Name: 'Shows', Type: 'CollectionFolder', CollectionType: 'tvshows' },
+  { Id: 'clips', Name: 'Home clips', Type: 'CollectionFolder', CollectionType: 'homevideos' },
+];
+const LIGHTHOUSE = { Id: 'light', Name: 'Lighthouse', Type: 'Series', Path: '/media/Series/Lighthouse (2021)', OfficialRating: 'TV-14', IsFolder: true };
+const HARBOUR = {
+  Id: 'harbour', Name: 'Big Harbour', Type: 'Movie', Path: '/media/Films/Big Harbour (2019)/Big Harbour (2019).mkv', OfficialRating: 'PG',
+  DateCreated: '2026-12-27T07:07:18.2992178Z', LocationType: 'FileSystem', MediaSources: [{ Id: 'harbour', Size: 7216620 }],
+};
+const lighthouseEpisode = (n, extra) => ({
+  Id: `light-${n}`, Name: `Episode ${n}`, Type: 'Episode', SeriesId: 'light', Path: `/media/Series/Lighthouse (2021)/Season 01/Lighthouse S01E0${n}.mkv`, LocationType: 'FileSystem', ...extra,
+});
+
+/** A server whose folders are [held], by id, answering any other id as [gone] does. */
+function foldered(held, gone = () => ({ status: 404, value: {} })) {
+  const sent = [];
+  const transport = {
+    async request(req) {
+      sent.push(new URL(req.url));
+      const { pathname, searchParams: asked } = sent.at(-1);
+      const parent = asked.get('ParentId');
+      const listing = (Items, TotalRecordCount = Items.length) => ({ status: 200, value: { Items, TotalRecordCount } });
+      const { status, value } = pathname.endsWith('/Views') ? listing(FOLDER_VIEWS)
+        : asked.has('Ids') ? listing([LIGHTHOUSE].filter((item) => asked.get('Ids').split(',').includes(item.Id)))
+          : held[parent] ? listing(held[parent].slice(Number(asked.get('StartIndex')), Number(asked.get('StartIndex')) + Number(asked.get('Limit'))), held[parent].length)
+            : gone(pathname);
+      return { status, headers: {}, bodyBase64: Buffer.from(JSON.stringify(value)).toString('base64') };
+    },
+  };
+  return { engine: createEngine({ dir, host: createHost({ pluginDir: dir, manifest: loadManifest(dir), config: CONFIG, transport, storeDir: scratchDir('lp-jellyfin-') }) }), sent };
+}
+
+test('folders start at the libraries Browse lists, a home video one in neither', async () => {
+  const { engine: e } = foldered({});
+
+  assert.deepEqual(await e.call('getFolder', [{}]), { folders: [{ id: 'films', name: 'Films' }, { id: 'shows', name: 'Shows' }] });
+});
+
+test('a folder lists its folders and its films by their files\' names, with the size and date where the server knows them', async () => {
+  const { engine: e, sent } = foldered({ films: [
+    { Id: 'boxed', Name: 'Boxed', Type: 'Folder', Path: '/media/Films/Boxed', IsFolder: true },
+    HARBOUR,
+    // A Windows server's path, a file it has not probed, a .strm it gives by its address, and what is no video.
+    { Id: 'win', Name: 'Loose Film', Type: 'Movie', Path: 'D:\\Films\\Loose Film (2018).mkv', MediaSources: [{ Id: 'win', Size: 0 }] },
+    { Id: 'strm', Name: 'Far Film', Type: 'Movie', Path: 'https://drive.example/secret-token/file.mkv' },
+    { Id: 'poster', Name: 'Poster', Type: 'Photo', Path: '/media/Films/poster.jpg' },
+  ] });
+
+  const answer = await e.call('getFolder', [{ folderId: 'films' }]);
+
+  assert.deepEqual(answer, {
+    folders: [{ id: 'boxed', name: 'Boxed' }],
+    videos: [
+      { mediaId: 'harbour', optionId: 'harbour', name: 'Big Harbour (2019).mkv', rating: 'PG', size: 7216620, modifiedAt: '2026-12-27T07:07:18.2992178Z' },
+      { mediaId: 'win', optionId: 'win', name: 'Loose Film (2018).mkv' },
+      { mediaId: 'strm', optionId: 'strm', name: 'Far Film' },
+    ],
+  });
+  assert.equal(sent.length, 1, 'a folder of films asks for no series');
+});
+
+test('a series, its seasons and its episodes name the series and carry its rating, which the server puts on none of them', async () => {
+  const { engine: e } = foldered({
+    shows: [LIGHTHOUSE],
+    light: [{ Id: 'season', Name: 'Season 1', Type: 'Season', SeriesId: 'light', IsFolder: true }],
+    season: [lighthouseEpisode(1), lighthouseEpisode(2, { Path: undefined, LocationType: 'Virtual' })],
+  });
+
+  assert.deepEqual((await e.call('getFolder', [{ folderId: 'shows' }])).folders, [{ id: 'light', name: 'Lighthouse', mediaId: 'light', rating: 'TV-14' }]);
+  assert.deepEqual((await e.call('getFolder', [{ folderId: 'light' }])).folders, [{ id: 'season', name: 'Season 1', mediaId: 'light', rating: 'TV-14' }]);
+  assert.deepEqual((await e.call('getFolder', [{ folderId: 'season' }])).videos,
+    [{ mediaId: 'light', optionId: 'light-1', name: 'Lighthouse S01E01.mkv', rating: 'TV-14' }], 'an episode the server only knows is missing is no file');
+});
+
+test('a long folder is read on by its cursor, to the server\'s own count', async () => {
+  const { engine: e, sent } = foldered({ films: Array.from({ length: 1000 }, (_, n) => ({ ...HARBOUR, Id: `film-${n}` })) });
+
+  const first = await e.call('getFolder', [{ folderId: 'films' }]);
+  const second = await e.call('getFolder', [{ folderId: 'films', cursor: first.nextCursor }]);
+
+  assert.deepEqual([first.videos.length, second.videos.length], [500, 500]);
+  assert.equal(new Set([...first.videos, ...second.videos].map((video) => video.mediaId)).size, 1000);
+  assert.equal('nextCursor' in second, false);
+  assert.deepEqual(sent.map((url) => url.searchParams.get('SortBy')), ['SortName', 'SortName'], 'pages of no fixed order could repeat a film');
+});
+
+// Jellyfin 12.4 answers a folder that is gone with 400, and older ones with their libraries.
+test('a folder that is gone says so, and a server only refusing the listing does not', async () => {
+  const askedFor = (gone) => foldered({}, gone).engine.call('getFolder', [{ folderId: 'gone' }]);
+
+  await assert.rejects(askedFor((path) => ({ status: path.endsWith('/Items/gone') ? 404 : 400, value: {} })), { code: Code.NOT_FOUND });
+  await assert.rejects(askedFor((path) => (path.endsWith('/Items/gone') ? { status: 404, value: {} } : { status: 200, value: { Items: FOLDER_VIEWS, TotalRecordCount: 3 } })), { code: Code.NOT_FOUND });
+  await assert.rejects(askedFor((path) => ({ status: path.endsWith('/Items/gone') ? 200 : 500, value: { Id: 'gone' } })), { code: Code.UNAVAILABLE });
+});
+
+test('an episode or a season of a series the account cannot see is left out unless it has a rating of its own', async () => {
+  const { engine: e } = foldered({ films: [
+    { Id: 'season', Name: 'Season 1', Type: 'Season', SeriesId: 'hidden', IsFolder: true },
+    { Id: 'rated-season', Name: 'Season 2', Type: 'Season', SeriesId: 'hidden', OfficialRating: 'TV-MA', IsFolder: true },
+    lighthouseEpisode(1, { SeriesId: 'hidden' }),
+    lighthouseEpisode(2, { SeriesId: 'hidden', OfficialRating: 'TV-MA' }),
+    { Id: 'extras', Name: 'Extras', Type: 'Folder', IsFolder: true },
+  ] });
+
+  assert.deepEqual(await e.call('getFolder', [{ folderId: 'films' }]), {
+    folders: [{ id: 'rated-season', name: 'Season 2', mediaId: 'hidden', rating: 'TV-MA' }, { id: 'extras', name: 'Extras' }],
+    videos: [{ mediaId: 'hidden', optionId: 'light-2', name: 'Lighthouse S01E02.mkv', rating: 'TV-MA' }],
+  });
+});
+
+test('a server that groups films or shows into collections is asked for them one by one', async () => {
+  const { engine: e, sent } = foldered({ films: [HARBOUR] });
+  await e.call('getFolder', [{ folderId: 'films' }]);
+
+  assert.equal(sent[0].searchParams.get('CollapseBoxSetItems'), 'false');
+});
+
+// A user's settings can put libraries into one view, whose own children are no libraries.
+test('a view of grouped libraries opens on them, a mixed one in neither', async () => {
+  const library = (Id, CollectionType) => ({ Id, Name: Id, Type: 'CollectionFolder', CollectionType });
+  const user = { Configuration: { GroupedFolders: ['films', 'more', 'mixed', 'shows'] } };
+  const top = [library('films', 'movies'), library('more', 'movies'), library('alone', 'movies'), library('mixed'), library('shows', 'tvshows'), library('clips', 'homevideos')];
+  const { engine: e } = foldered({
+    movies: [{ Id: 'resume', Name: 'Continue Watching', Type: 'UserView', CollectionType: 'movieresume' }],
+    films: [HARBOUR],
+  }, (path) => {
+    if (path.endsWith('/Items/movies')) return { status: 200, value: { Id: 'movies', Name: 'Movies', Type: 'UserView', CollectionType: 'movies' } };
+    if (path.endsWith('/Items')) return { status: 200, value: { Items: top, TotalRecordCount: top.length } };
+    return { status: 200, value: user };
+  });
+
+  const { folders } = await e.call('getFolder', [{ folderId: 'movies' }]);
+
+  assert.deepEqual(folders, [{ id: 'films', name: 'films' }, { id: 'more', name: 'more' }]);
+  assert.equal((await e.call('getFolder', [{ folderId: folders[0].id }])).videos.length, 1);
+});
+
+test('a library that lists libraries of its own is no view of grouped ones', async () => {
+  const listing = { films: [{ Id: 'resume', Name: 'Continue Watching', Type: 'UserView', CollectionType: 'movieresume' }] };
+  const { engine: e } = foldered(listing, (path) => (path.endsWith('/Items/films')
+    ? { status: 200, value: { Id: 'films', Name: 'Films', Type: 'CollectionFolder', CollectionType: 'movies' } }
+    : { status: 200, value: { Items: [], TotalRecordCount: 0 } }));
+
+  await assert.rejects(e.call('getFolder', [{ folderId: 'films' }]), { code: Code.NOT_FOUND });
+});

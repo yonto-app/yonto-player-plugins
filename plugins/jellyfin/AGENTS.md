@@ -9,7 +9,7 @@ Field names and shapes below were verified against a live Jellyfin 12.x server, 
 
 ## Files
 
-- `<id>-plugin.js` — the whole plugin: URL building, the eleven contract methods it exports (the five required ones, plus `getImageHeaders`, `onImageHeadersRefused`, `getStream` for an episode and, since contract 23, `getContinueWatching`, `reportPlayback` and `setPlayed`), and the mapping from Jellyfin's item shape to the contract's.
+- `<id>-plugin.js` — the whole plugin: URL building, the contract methods it exports (the five required ones, plus `getFolder`, `getImageHeaders`, `onImageHeadersRefused`, `getStream` for an episode and, since contract 23, `getContinueWatching`, `reportPlayback` and `setPlayed`), and the mapping from Jellyfin's item shape to the contract's.
 - `fixtures/` — responses keyed by `fixtureName()` (`tools/plugin-cli/src/transport/record.js`), for `doctor --replay` and the Node test. See "Fixtures" below.
 - `../../tools/plugin-cli/test/jellyfin.test.js` — a fixtures-only regression test, run by `npm test`.
 - `../../tools/plugin-cli/test/jellyfin-play-state.test.js` — the play state: the reads replayed from the fixtures, the writes against a scripted server.
@@ -105,6 +105,7 @@ A server that does not redirect costs nothing extra. Emby does the same, and `to
 | `getMediaDetail` | `GET /Users/{userId}/Items/{id}`, then `?ParentId={id}&IncludeItemTypes=Episode` for a series; a film's one option and each episode a `track` |
 | `getStream` | `GET /Users/{userId}/Items/{id}?Fields=MediaStreams` of the film or episode, for its stream and subtitle files, then, with what the device plays, `POST /Items/{id}/PlaybackInfo?UserId` for the server's decision, then `GET /MediaSegments/{id}` for its segments |
 | `search` | `GET /Users/{userId}/Items?searchTerm&Recursive` |
+| `getFolder` | the `Views` for the root, else `GET /Users/{userId}/Items?ParentId&SortBy=SortName&StartIndex&Limit`, then the page's series by `Ids` for their ratings |
 | `getContinueWatching` | `GET /Users/{userId}/Items/Resume?Limit&MediaTypes=Video` |
 | `reportPlayback` | `POST /Sessions/Playing`, `/Sessions/Playing/Progress`, `/Sessions/Playing/Stopped` |
 | `setPlayed` | `POST` or `DELETE /Users/{userId}/PlayedItems/{id}` |
@@ -139,6 +140,24 @@ Measured on Jellyfin 12.4 in Docker (2026-11-27), with two box sets (films, and 
 - The lists are asked after `Views`, and a failure leaves the libraries as they are.
 
 Not seen: a list past 500 titles, a playlist another user shared, and an account with parental controls, which the tests and the app's own rules cover.
+
+## Folders (2026-12-27)
+
+Browse's Folders: the manifest declares `browsesFolders` and still 36, since a library plays without them.
+The root is the libraries `getCategories` lists, so a home video or mixed library is in neither.
+A folder is `Items?ParentId=` without `Recursive`, by `SortName`, 500 a page (`FOLDER_PAGE_SIZE`), to `TotalRecordCount`.
+`Folder`, `Series` and `Season` are folders; a film and an episode are videos named by the end of their `Path`, which an ordinary user is sent too. A `Path` that is an address (a `.strm`'s) is never shown: it may carry a key, so the row has the item's name.
+A series, its seasons and its episodes name the series (`mediaId`), with the series' `OfficialRating`, read by one `Ids` request a page: the server puts none on a season or an episode. One whose series the account cannot see, and which has no rating of its own, is left out, as `titlesOf` does.
+A video's `optionId` is the item, the id its title's options have. The size is the first `MediaSources` entry's.
+
+Checked against Jellyfin 12.4 in Docker, as its administrator and as an ordinary user:
+
+- **A film in a folder of its own is listed as the film**, with no folder to open, and several versions in one folder are one row, the first version's. A folder of loose films, and one that holds such folders, is a `Folder`.
+- **Libraries a user grouped** are one `UserView`, *Movies* or *TV Shows*, whose children are more views (Latest, Genres) and never the libraries. It opens on the libraries of its kind: `Items` with no parent lists the server's own, to an ordinary user too, and the user's `GroupedFolders` says which are in it. A mixed library in the group stays out, as at the root.
+- **`CollapseBoxSetItems=false` on every listing**, or a server set to group films or shows into collections lists the collection in place of its titles.
+- A show with no season folder still has a `Season 1`, and its episodes under it.
+- A folder that is gone answers 400, not 404, so a listing that fails asks for the folder itself, whose 404 is `notFound`. Any other failure stays what it was.
+- 1,000 films in one folder come in two pages; 500 with their `MediaSources` took 0.3 s and 780 KB.
 
 ## Play state (contract 23)
 

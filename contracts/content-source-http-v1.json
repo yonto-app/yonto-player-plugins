@@ -11,7 +11,10 @@
     { "call": "getMediaDetail", "mediaId": "a b/../c?d#e", "target": "/v1/media/a%20b%2F..%2Fc%3Fd%23e" },
     { "call": "search", "query": "big buck", "target": "/v1/search?q=big%20buck" },
     { "call": "search", "query": "大雄兔 100% a+b&c=d", "target": "/v1/search?q=%E5%A4%A7%E9%9B%84%E5%85%94%20100%25%20a%2Bb%26c%3Dd" },
-    { "call": "getRecommendations", "target": "/v1/recommendations" }
+    { "call": "getRecommendations", "target": "/v1/recommendations" },
+    { "call": "getFolder", "target": "/v1/folders" },
+    { "call": "getFolder", "folderId": "/films/A b & c", "target": "/v1/folders?id=%2Ffilms%2FA%20b%20%26%20c" },
+    { "call": "getFolder", "folderId": "films", "cursor": "p=2", "target": "/v1/folders?id=films&cursor=p%3D2" }
   ],
   "answers": [
     {
@@ -147,6 +150,49 @@
       "body": { "id": "1", "title": "One", "playbackOptions": [{ "label": "Play", "stream": { "url": "https://media.example.test/1.mp4" } }, { "label": "Later" }] },
       "fails": "unavailable"
     },
+    {
+      "name": "a folder, its entries with everything and with the least, a size and a date nothing can read, and entries with no id",
+      "call": "getFolder",
+      "status": 200,
+      "body": {
+        "folders": [{ "id": "shows/one", "name": "One", "mediaId": "s", "rating": "TV-PG" }, { "id": "misc", "name": "Misc" }, { "id": "", "name": "No id" }],
+        "videos": [
+          { "mediaId": "s", "optionId": "e1", "name": "One S01E01.mkv", "rating": "TV-PG", "size": 1834221568, "modifiedAt": "2026-10-18T09:30:00Z" },
+          { "mediaId": "2", "name": "Two.mp4", "size": -1, "modifiedAt": "yesterday", "since": 2027 },
+          { "mediaId": "", "name": "No title" }
+        ],
+        "nextCursor": "p=2"
+      },
+      "reads": {
+        "folders": [{ "id": "shows/one", "name": "One", "mediaId": "s", "rating": "TV-PG" }, { "id": "misc", "name": "Misc" }],
+        "videos": [{ "mediaId": "s", "optionId": "e1", "name": "One S01E01.mkv", "rating": "TV-PG", "size": 1834221568, "modifiedMs": 1792315800000 }, { "mediaId": "2", "name": "Two.mp4" }],
+        "nextCursor": "p=2"
+      }
+    },
+    {
+      "name": "sizes and dates of the wrong type, each dropped with its video kept, and option ids no option can have, kept as sent",
+      "call": "getFolder",
+      "status": 200,
+      "body": {
+        "videos": [
+          { "mediaId": "1", "name": "a", "size": 12.5, "modifiedAt": 1760000000 },
+          { "mediaId": "2", "name": "b", "size": "12", "modifiedAt": null },
+          { "mediaId": "3", "name": "c", "size": 99999999999999999999, "modifiedAt": {} },
+          { "mediaId": "4", "name": "d", "optionId": "" },
+          { "mediaId": "5", "name": "e", "optionId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" }
+        ]
+      },
+      "reads": {
+        "folders": [],
+        "videos": [
+          { "mediaId": "1", "name": "a" }, { "mediaId": "2", "name": "b" }, { "mediaId": "3", "name": "c" },
+          { "mediaId": "4", "name": "d", "optionId": "" }, { "mediaId": "5", "name": "e", "optionId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" }
+        ]
+      }
+    },
+    { "name": "an empty folder", "call": "getFolder", "status": 200, "body": {}, "reads": { "folders": [], "videos": [] } },
+    { "name": "a folder that is gone", "call": "getFolder", "status": 404, "fails": "notFound" },
+    { "name": "a video with no name", "call": "getFolder", "status": 200, "body": { "videos": [{ "mediaId": "1" }] }, "fails": "unavailable" },
     { "name": "no filters endpoint", "call": "getFilters", "status": 404, "reads": [] },
     { "name": "no recommendations endpoint", "call": "getRecommendations", "status": 404, "reads": [] },
     { "name": "no such title", "call": "getMediaDetail", "status": 404, "fails": "notFound" },

@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "plex",
   "name": "Plex",
-  "version": "1.19.3",
+  "version": "1.20.0",
   "contractVersion": 23,
   "description": "The Plex servers shared with you, once you log in with a code, or your own server at an address you type.",
   "probeQuery": "bunny",
@@ -13,6 +13,7 @@
   "playbackTokens": true,
   "deviceProfile": true,
   "reportsPlayback": true,
+  "browsesFolders": true,
   "configSchema": [
     {
       "id": "serverUrl",
@@ -1255,6 +1256,34 @@ async function metadataOf(mediaId) {
   return { target, path, item };
 }
 
+// A library as the server keeps its files, for Browse's Folders (contract 39): Plex's own *By Folder*. Its published API
+// leaves the call out, and Plex Web and python-plexapi both make it. A folder is an entry whose key is another such call.
+const FOLDER_PATH = /^\/library\/sections\/\d+\/folder(\?parent=\d+)?$/;
+const FOLDER_PAGE_SIZE = 500;
+
+/** The file's own name, which sorts as the files do, or the title's where the server names no file, as it may not to a friend. */
+function fileNameOf(item, media) {
+  const file = ((media.Part || [])[0] || {}).file;
+  return (typeof file === 'string' && file.split(/[\\/]/).pop()) || item.title;
+}
+
+/** A film's or an episode's file, under the title its page is: an episode's is its show. Null where it has nothing to play. */
+function folderVideo(target, item) {
+  const media = (item.Media || []).find(firstPartKey);
+  const title = item.type === EPISODE ? item.grandparentRatingKey : item.ratingKey;
+  if (!media || title === undefined) return null;
+  const size = ((media.Part || [])[0] || {}).size;
+  return {
+    mediaId: `${target.prefix}${title}`,
+    optionId: String(item.ratingKey),
+    name: fileNameOf(item, media),
+    // An episode carries its show's.
+    ...(item.contentRating ? { rating: item.contentRating } : {}),
+    ...(size > 0 ? { size } : {}),
+    ...(item.addedAt > 0 ? { modifiedAt: new Date(item.addedAt * 1000).toISOString() } : {}),
+  };
+}
+
 export default {
   // Only the typed host is ever signed with this: the host signs no `*.` entry's hosts.
   async getImageHeaders() {
@@ -1394,6 +1423,29 @@ export default {
       return item.type === MOVIE ? [toSummary(target, item)] : [];
     });
     return { items };
+  },
+
+  // The root is the libraries Browse lists.
+  async getFolder({ folderId, cursor }) {
+    if (folderId === undefined) {
+      const target = await pickedTarget();
+      return { folders: (await sectionsOf(target)).map((section) => ({ id: `${target.prefix}/library/sections/${section.key}/folder`, name: section.title })) };
+    }
+    const { target, key } = await targetOf(folderId);
+    if (!target || !FOLDER_PATH.test(key)) throw yonto.error.notFound(folderId);
+    const start = Number(cursor) || 0;
+    const [path, parent] = key.split('?parent=');
+    const container = await get(target, path, folderId, {
+      parent, 'X-Plex-Container-Start': String(start), 'X-Plex-Container-Size': String(FOLDER_PAGE_SIZE),
+    });
+    const listed = list(container, 'Metadata');
+    const next = start + listed.length;
+    return {
+      folders: listed.filter((item) => FOLDER_PATH.test(item.key || '')).map((item) => ({ id: `${target.prefix}${item.key}`, name: item.title })),
+      videos: listed.filter((item) => item.type === MOVIE || item.type === EPISODE)
+        .map((item) => folderVideo(target, item)).filter(Boolean),
+      ...(listed.length > 0 && next < container.totalSize ? { nextCursor: String(next) } : {}),
+    };
   },
 
   async search(query) {

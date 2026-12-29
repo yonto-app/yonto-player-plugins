@@ -3,7 +3,7 @@
   "kind": "content-source",
   "id": "emby",
   "name": "Emby",
-  "version": "1.19.6",
+  "version": "1.20.0",
   "contractVersion": 36,
   "description": "An Emby media server, reached with an ordinary login or with a server-generated API key. Not affiliated with Emby.",
   "probeQuery": "pattern",
@@ -12,6 +12,7 @@
   "playbackTokens": true,
   "deviceProfile": true,
   "reportsPlayback": true,
+  "browsesFolders": true,
   "configSchema": [
     {
       "id": "serverUrl",
@@ -1373,6 +1374,71 @@ async function seriesNamed(ids) {
   return new Map(found.filter((item) => item.Type === SERIES_TYPE).map((item) => [item.Id, item]));
 }
 
+// A library as the server keeps its files, for Browse's Folders (contract 39). A series and a season are folders of the
+// server's too, and each names its series, whose rating is what an age limit weighs: the server puts none on an episode.
+const FOLDER_TYPES = ['Folder', SERIES_TYPE, 'Season'];
+const FILE_TYPES = [...FILM_TYPES, 'Episode'];
+const FOLDER_FIELDS = 'Path,DateCreated,MediaSources,OfficialRating';
+const FOLDER_PAGE_SIZE = 500;
+// What the server lists at its top, which is what it may answer for a folder that is gone.
+const TOP_TYPES = ['CollectionFolder', 'UserView'];
+
+async function libraries() {
+  return items(await get(['Users', ME, 'Views'], 'views'))
+    .filter((item) => LIBRARY_COLLECTION_TYPES.indexOf(item.CollectionType) !== -1);
+}
+
+/** The file's own name, which sorts as the files do, or the item's where the server names no file: a `.strm`'s address never. */
+function fileNameOf(item) {
+  const path = typeof item.Path === 'string' && !item.Path.includes('://') ? item.Path : '';
+  return path.split(/[\\/]/).pop() || item.Name;
+}
+
+/**
+ * The title an entry is of: its series, for an episode or a season, which is left out (null) where the account cannot see
+ * the series and nothing else rates it, as [titlesOf] leaves it out.
+ */
+function titleOf(item, series) {
+  const id = titleIdOf(item);
+  if (!id) return null;
+  const title = PART_OF_SERIES.includes(item.Type) ? series.get(id) : item;
+  const rating = (title || item).OfficialRating;
+  return title || rating ? { mediaId: id, ...(rating ? { rating } : {}) } : null;
+}
+
+async function folderPage(folderId, start) {
+  const found = await get(['Users', ME, 'Items'], folderId, {
+    ParentId: folderId,
+    Fields: FOLDER_FIELDS,
+    // A server that groups films or shows into collections lists the collection in their place.
+    CollapseBoxSetItems: 'false',
+    SortBy: 'SortName',
+    SortOrder: 'Ascending',
+    StartIndex: String(start),
+    Limit: String(FOLDER_PAGE_SIZE),
+  });
+  const listed = items(found);
+  if (listed.some((item) => TOP_TYPES.includes(item.Type))) throw yonto.error.notFound(folderId);
+  const series = await seriesNamed([...new Set(listed.filter((item) => PART_OF_SERIES.includes(item.Type)).map((item) => item.SeriesId).filter(Boolean))]);
+  const folders = listed.filter((item) => FOLDER_TYPES.includes(item.Type))
+    .map((item) => ({ item, title: item.Type === 'Folder' ? {} : titleOf(item, series) })).filter(({ title }) => title !== null)
+    .map(({ item, title }) => ({ id: item.Id, name: item.Name, ...title }));
+  // An episode the server only knows is missing has no file.
+  const videos = listed.filter((item) => FILE_TYPES.includes(item.Type) && item.LocationType !== 'Virtual').flatMap((item) => {
+    const title = titleOf(item, series);
+    const size = (item.MediaSources || [])[0]?.Size;
+    return title === null ? [] : [{
+      ...title,
+      optionId: item.Id,
+      name: fileNameOf(item),
+      ...(size > 0 ? { size } : {}),
+      ...(item.DateCreated ? { modifiedAt: item.DateCreated } : {}),
+    }];
+  });
+  const next = start + listed.length;
+  return { folders, videos, ...(listed.length > 0 && next < found.TotalRecordCount ? { nextCursor: String(next) } : {}) };
+}
+
 export default {
   // What the server calls itself, which names a source left unnamed; no sign-in needed.
   async getSourceName() {
@@ -1388,14 +1454,8 @@ export default {
   },
 
   async getCategories() {
-    const libraries = items(await get(['Users', ME, 'Views'], 'views'))
-      .filter((item) => LIBRARY_COLLECTION_TYPES.indexOf(item.CollectionType) !== -1)
-      .map((item) => ({
-        id: item.Id,
-        name: item.Name,
-        thumbnailUrl: posterUrl(item),
-      }));
-    return [...libraries, ...await curatedCategories()];
+    const listed = (await libraries()).map((item) => ({ id: item.Id, name: item.Name, thumbnailUrl: posterUrl(item) }));
+    return [...listed, ...await curatedCategories()];
   },
 
   // Emby has no /Items/Filters, so genres and years are a call each.
@@ -1516,6 +1576,12 @@ export default {
     return {
       items: resumable.map((item) => (item.Type === 'Episode' ? episodeResume(item) : toSummary(item))),
     };
+  },
+
+  // The root is the libraries Browse lists, so a home video library stays out of both.
+  async getFolder({ folderId, cursor }) {
+    if (folderId === undefined) return { folders: (await libraries()).map((item) => ({ id: item.Id, name: item.Name })) };
+    return folderPage(folderId, Number(cursor) || 0);
   },
 
   async search(query) {

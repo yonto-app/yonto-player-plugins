@@ -50,6 +50,7 @@
     "getFilters.meaning": 35,
     "yonto.app": 36,
     "parallelCalls": 37,
-    "getCategories.meaning": 38
+    "getCategories.meaning": 38,
+    "browsesFolders": 39
   }
 }

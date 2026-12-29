@@ -10,7 +10,7 @@ Hence *Not affiliated with Emby* in the manifest's description.
 
 ## Files
 
-- `emby-plugin.js` — the plugin: the five required methods plus, since contract 23, `getContinueWatching`, `reportPlayback` and `setPlayed`. It declares 36 for `yonto.app()`.
+- `emby-plugin.js` — the plugin: the five required methods plus `getFolder` and, since contract 23, `getContinueWatching`, `reportPlayback` and `setPlayed`. It declares 36 for `yonto.app()`.
 - `fixtures/` and `doctor.json` — recorded from a real server, see *Fixtures*.
 - `tools/plugin-cli/test/emby.test.js` — the fixtures replayed, plus a scripted server for the sign-in.
 - `tools/plugin-cli/test/emby-play-state.test.js` — the play state: reads replayed, writes against a scripted server.
@@ -67,6 +67,7 @@ Not checked: Emby Connect, which is not used. `PlaybackInfo` and its HLS convers
 | `getMediaDetail` | `GET /emby/Users/{userId}/Items/{id}`, then `?ParentId={id}&IncludeItemTypes=Episode` for a series; a film and each episode a `track` |
 | `getStream` | `GET /emby/Users/{userId}/Items/{id}?Fields=MediaSources,Chapters` of the film or episode; with the device, then `GET /emby/Registrations/premiere` and `POST /emby/Items/{id}/PlaybackInfo?UserId` |
 | `search` | `GET /emby/Users/{userId}/Items?SearchTerm&Recursive` |
+| `getFolder` | the `Views` for the root, else `GET /emby/Users/{userId}/Items?ParentId&SortBy=SortName&StartIndex&Limit`, then the page's series by `Ids` for their ratings |
 | `getContinueWatching` | `GET /emby/Users/{userId}/Items/Resume?Limit&MediaTypes=Video`, unfinished places only |
 | `reportPlayback` | `POST /emby/Sessions/Playing`, `/Playing/Progress`, `/Playing/Stopped` |
 | `setPlayed` | `POST` or `DELETE /emby/Users/{userId}/PlayedItems/{id}` |
@@ -90,6 +91,25 @@ an earlier issue: the same code as Jellyfin's, and `plugins/jellyfin/AGENTS.md`'
 - **`ChildCount` costs a count per list**: on the shared server the box sets took 10 s with it and 0.5 s without, so it is not asked for, and an empty box set is offered and lists nothing.
 - **Nothing dates a change**: adding to a box set or a playlist left `DateCreated` and `DateModified` as they were, so `init` is the list made last.
 - `?ParentId={box set}` lists it in the server's order (by year, as Jellyfin's), and a playlist in its own, the same as `/Playlists/{id}/Items`. An episode in a playlist names its `SeriesId`, and the series is asked for by `Ids` like Jellyfin's.
+
+## Folders (2026-12-27)
+
+Browse's Folders: the manifest declares `browsesFolders` and still 36, since a library plays without them.
+The root is the libraries `getCategories` lists, so a home video or mixed library is in neither.
+A folder is `Items?ParentId=` without `Recursive`, by `SortName`, 500 a page (`FOLDER_PAGE_SIZE`), to `TotalRecordCount`.
+`Folder`, `Series` and `Season` are folders; a film and an episode are videos named by the end of their `Path`, which an ordinary user is sent too. A `Path` that is an address (a `.strm`'s) is never shown: it may carry a key, so the row has the item's name.
+A series, its seasons and its episodes name the series (`mediaId`), with the series' `OfficialRating`, read by one `Ids` request a page: the server puts none on a season or an episode. One whose series the account cannot see, and which has no rating of its own, is left out, as `titlesOf` does.
+A video's `optionId` is the item, the id its title's options have. The size is the first `MediaSources` entry's.
+
+Checked against Emby 4.10.3 in Docker, as its administrator and as an ordinary user:
+
+- **A film in a folder of its own is listed as the folder**, with the film inside, where Jellyfin lists the film. Several versions in one folder are one row.
+- A show with no season folder still has a `Season 1`, and its episodes under it.
+- **A folder that is gone answers 200 with every library**, the ones we leave out included, so a listing with a `CollectionFolder` or a `UserView` in it is `notFound`.
+- `CollapseBoxSetItems=false` is sent as Jellyfin's plugin sends it. This server accepts it and listed the same films with and without it; it has no setting that groups films into collections.
+- It has no grouped libraries either: a user's `GroupedFolders` changed nothing in `Views`.
+- `Size` on the item comes only with `MediaSources` in `Fields`, and is 0 for a file not probed yet, which is sent as no size.
+- 1,000 films in one folder come in two pages; 500 with their `MediaSources` took 0.04 s and 795 KB.
 
 ## Play state (contract 23)
 

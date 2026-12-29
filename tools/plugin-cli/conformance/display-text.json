@@ -21,6 +21,8 @@
     "playbackOption": ["label", "line"],
     "subtitle": ["label"],
     "subSource": ["name"],
+    "folder": ["name", "rating"],
+    "folderVideo": ["name", "rating"],
     "health": ["summary"]
   },
   "prose": {

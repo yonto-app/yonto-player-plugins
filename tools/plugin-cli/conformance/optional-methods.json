@@ -9,5 +9,6 @@
   "getContinueWatching",
   "reportPlayback",
   "setPlayed",
-  "getSourceName"
+  "getSourceName",
+  "getFolder"
 ]

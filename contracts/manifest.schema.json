@@ -61,8 +61,13 @@
       "description": "Whether the plugin exports reportPlayback or setPlayed, so the source's form offers to tell its server what is watched.",
       "type": "boolean"
     },
+    "browsesFolders": {
+      "$comment": "Absent is false, and Browse shows the source's library alone. Read off the manifest, so the app knows before the plugin runs. Contract 39, and not a version gate: a host too old for it drops the key, never calls getFolder and shows the library, so a plugin that has one keeps the version it declares; one that is no use without its folders declares 39. lint refuses it without a getFolder export, and the export without it. See contracts/content-source-http.md's \"getFolder(request)\".",
+      "description": "Whether the plugin exports getFolder, so Browse offers this source's folders beside its library.",
+      "type": "boolean"
+    },
     "parallelCalls": {
-      "$comment": "Absent is 1, one call at a time, the rule every plugin written before this one kept. Only reads (getCategories, getFilters, getMediaList, getMediaDetail, search, getRecommendations) run beside each other, each on a runtime of its own; every other call runs alone. A host runs at most 3, and runs reads one at a time for a while after a site of the source answers 429 or 503. Not a version gate: a host too old for it drops the key and runs every call alone, as before. See contracts/content-source-http.md's \"What bounds one call\".",
+      "$comment": "Absent is 1, one call at a time, the rule every plugin written before this one kept. Only reads (getCategories, getFilters, getMediaList, getMediaDetail, getFolder, search, getRecommendations) run beside each other, each on a runtime of its own; every other call runs alone. A host runs at most 3, and runs reads one at a time for a while after a site of the source answers 429 or 503. Not a version gate: a host too old for it drops the key and runs every call alone, as before. See contracts/content-source-http.md's \"What bounds one call\".",
       "description": "How many of this source's reads may run at once. Declare it only if nothing the plugin keeps between calls, in its store or its module, breaks when two reads run at the same time.",
       "type": "integer",
       "minimum": 1

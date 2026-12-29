@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -40,6 +41,9 @@ const redeemsUndeclaredDir = fileURLToPath(new URL('../test-plugins/redeems-unde
 const deviceWithoutStreamDir = fileURLToPath(new URL('../test-plugins/device-without-stream/', import.meta.url));
 const reportsUndeclaredDir = fileURLToPath(new URL('../test-plugins/reports-undeclared/', import.meta.url));
 const saysItReportsDir = fileURLToPath(new URL('../test-plugins/says-it-reports/', import.meta.url));
+const foldersDir = fileURLToPath(new URL('../test-plugins/folders/', import.meta.url));
+const foldersUndeclaredDir = fileURLToPath(new URL('../test-plugins/folders-undeclared/', import.meta.url));
+const saysItHasFoldersDir = fileURLToPath(new URL('../test-plugins/says-it-has-folders/', import.meta.url));
 const remoteCatalogsNoPickerDir = fileURLToPath(new URL('../test-plugins/remote-catalogs-no-picker/', import.meta.url));
 const writesToLoginDir = fileURLToPath(new URL('../test-plugins/writes-to-login/', import.meta.url));
 
@@ -931,6 +935,58 @@ test('lint refuses a plugin that declares reportsPlayback without exporting repo
       return true;
     },
   );
+});
+
+test('a source with folders keeps the version it declares, and doctor plays a video out of them', () => {
+  const lint = execFileSync('node', [cli, 'lint', foldersDir], { encoding: 'utf8' });
+  const doctor = execFileSync('node', [cli, 'doctor', foldersDir], { encoding: 'utf8' });
+
+  assert.match(lint, /✓ contract {10}23/);
+  assert.doesNotMatch(lint, /⚠/);
+  assert.match(doctor, /✓ getFolder +4 folders, 0 videos/);
+  assert.match(doctor, /✓ getFolder \(first video\) +"The Harbour 1080p.mkv" is an option of its title/);
+});
+
+test('run opens a folder by its id, and the rest of one by its cursor', () => {
+  const open = (request) => JSON.parse(execFileSync('node', [cli, 'run', foldersDir, 'getFolder', JSON.stringify(request)], { encoding: 'utf8' }));
+
+  assert.deepEqual(open({}).folders.map((folder) => folder.id), ['films', 'shows', 'clips', 'empty']);
+  assert.deepEqual(open({ folderId: 'shows/lighthouse/1' }).videos.map((video) => video.optionId), ['ep-1', 'ep-2']);
+  const first = open({ folderId: 'clips' });
+  assert.deepEqual(open({ folderId: 'clips', cursor: first.nextCursor }).videos.map((video) => video.mediaId), ['clip-3']);
+});
+
+test('run prints an answer longer than a pipe holds to its end', async () => {
+  const dir = join(scratchDir('lp-long-'), 'long');
+  mkdirSync(dir);
+  writeFileSync(join(dir, 'long-plugin.js'), readFileSync(join(foldersDir, 'folders-plugin.js'), 'utf8')
+    .replace('"id": "folders"', '"id": "long"')
+    .replace("empty: {},", "empty: { videos: Array.from({ length: 3000 }, (_, n) => ({ mediaId: `film-${n}`, name: `A long enough file name ${n}.mkv` })) },"));
+  const child = spawn('node', [cli, 'run', dir, 'getFolder', '{"folderId":"empty"}'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const printed = [];
+  child.stdout.on('data', (part) => printed.push(part));
+  const [status] = await once(child, 'close');
+
+  assert.equal(status, 0);
+  assert.equal(JSON.parse(Buffer.concat(printed)).videos.length, 3000);
+});
+
+test('a command whose reader stops early still exits as it would have', async () => {
+  for (const [args, expected] of [[['lint', foldersUndeclaredDir], 1], [['lint', foldersDir], 0]]) {
+    const child = spawn('node', [cli, ...args], { stdio: ['ignore', 'pipe', 'ignore'] });
+    child.stdout.destroy();
+    assert.deepEqual(await once(child, 'close'), [expected, null], args.join(' '));
+  }
+});
+
+test('lint refuses folders declared and not exported, and exported and not declared', () => {
+  const refused = (dir, why) => assert.throws(
+    () => execFileSync('node', [cli, 'lint', dir], { encoding: 'utf8', stdio: 'pipe' }),
+    (error) => why.test(error.stderr),
+  );
+
+  refused(saysItHasFoldersDir, /browsesFolders is declared and getFolder is not exported/);
+  refused(foldersUndeclaredDir, /getFolder is exported and browsesFolders is not declared/);
 });
 
 test('a source that declares playbackTokens and redeems its own token lints clean', () => {

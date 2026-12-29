@@ -50,6 +50,8 @@ runnable out of the box.
   details and searches for 15 minutes; Android, Windows and Linux then take an answer up to 15 minutes old
   from disk. Refreshing asks the server again for the categories and listings, and opening a title for its
   detail. When the server can't be reached, every app shows what it last said, however old.
+  A folder is the exception: no copy of it is kept, so it is asked for each time and an unreachable
+  server is an error.
 - **An address in an answer keeps working.** The app stores the played option's `stream` with the
   viewer's place, address and headers both, and Continue playing plays it weeks later without
   asking again. An address that expires breaks that, so sign one with something that lasts.
@@ -86,6 +88,12 @@ words itself in the viewer's language: `collections` (the server's collections) 
 rest, so `name` is always sent, in the source's own language: it is what an older app shows,
 and what a newer app shows for a meaning it does not know. The CLI refuses a meaning outside
 this list, and the app ignores one. A category the server names, such as a library, sends none.
+
+`"folders": true` beside `categories` (contract 39) says the server answers
+[`GET /v1/folders`](#get-v1folders-optional), and Browse then offers its folders beside its
+library. It is said here because the app has this answer before it draws Browse, and keeps
+it, so the choice never appears and then goes. Anything but `true` is no folders, and an older
+app ignores it.
 
 ### `GET /v1/categories/{categoryId}/filters`
 
@@ -344,6 +352,51 @@ by the host's own parser and cannot be.
   Not "the latest": this endpoint is the only place ordering is promised, and
   `media?page=1` promises none.
 
+### `GET /v1/folders` (optional)
+
+What one folder holds, for a server whose videos are kept in folders: `?id=<id>` names the
+folder, by the `id` an answer above it gave, and without one it is the root. Asked only of a
+server whose categories say `"folders": true`.
+
+```json
+{
+  "folders": [
+    { "id": "shows/lighthouse", "name": "Lighthouse", "mediaId": "show-1", "rating": "TV-14" },
+    { "id": "home-videos", "name": "Home videos" }
+  ],
+  "videos": [
+    { "mediaId": "film-1", "optionId": "2160p", "name": "The Harbour 2160p.mkv",
+      "rating": "PG", "size": 9000000000, "modifiedAt": "2026-10-01T08:00:00Z" }
+  ],
+  "nextCursor": "p=2"
+}
+```
+
+- **Only this folder's own children**, never what is under them. Either list may be left out.
+- **A folder** has an `id`, the server's own, sent back as it is, and a `name`. The id is a
+  query parameter because it is often a path.
+- **A video names what plays**: `mediaId` is a title `GET /v1/media/{mediaId}` answers, and
+  `optionId` the `id` of the one of its `playbackOptions` that is this video. The app reads the
+  title and plays that option, so the viewer's place and History are the title's, however it was
+  found. An episode is its series' `mediaId` and its own `optionId`. Leave `optionId` out only
+  where the title has one option: where the app can't tell which option a video is, it opens the
+  title's page instead of playing something else.
+- `name` is what the row says: a file's name or a title, whichever the server goes by.
+- `size` (optional) is in bytes and `modifiedAt` (optional) an RFC 3339 date-time. The app shows
+  the size, and sorts by either. It drops one it cannot use and keeps the video.
+- `rating` (optional) is the title's age rating, as on a summary: a series' own on each of its
+  episodes. In a profile with an age limit the app leaves out a video over it, and a folder that
+  is itself a title, a series or a season, which says so with its `mediaId` and `rating`. A
+  profile that isn't shown the source's unrated titles is shown no folders at all, since a
+  folder's name has no rating.
+- `nextCursor` is there only when the folder has more, and comes back as `?id=…&cursor=…`. **The
+  app shows a folder once it has all of it**, in the order the viewer sorts by, so answer it whole
+  where you can. It reads at most 100 answers and 20,000 entries, and says a folder past either is
+  too big rather than show part of it; a cursor it was already given fails the folder.
+- A folder that can't be read whole is an error, not a short answer. `404` is a folder that is
+  gone.
+- The app keeps no folder: each opening asks the server again, and one that doesn't answer shows an error.
+
 ### MediaSummary shape
 
 Used inline in the media-list and search responses:
@@ -410,6 +463,7 @@ own business:
 | `checkHealth()` | none |
 | `getSubSources()` | none — which one is active is the host's to say, and it says it through `yonto.subSource()` rather than as an argument here |
 | `getStream(token, request?)` | **a `track` this source itself issued**, verbatim — the string off one of its own `playbackOptions`, never anything a host composed — then, only for a manifest that declares `deviceProfile` and only when the host is about to play the stream, **one request object** `{ device, start? }`; see *What the device plays* |
+| `getFolder(request)` | **one request object** — `{ folderId?, cursor? }`, `folderId` absent for the source's root and `cursor` only one this source handed out for that folder; see *`getFolder(request)`* |
 | `getContinueWatching()` | none |
 | `getSourceName()` | none |
 | `reportPlayback(report)` | **one report object** — `{ mediaId, optionId?, event, paused, position, duration?, finished?, session? }`; see *Play state and subtitles* |
@@ -1255,6 +1309,7 @@ are optional, and a host that finds one absent carries on as the table says.
 | `onImageHeadersRefused` | optional | the host asks `getImageHeaders` again instead |
 | `getSubSources` | optional | one library, no picker |
 | `getStream` | optional | a `track` option fails as unavailable; `lint` refuses the export without `playbackTokens` |
+| `getFolder` | optional | the source has no folders to browse; `lint` refuses the export without `browsesFolders`, and `browsesFolders` without it |
 | `getContinueWatching` | optional | the server's list is not shown |
 | `getSourceName` | optional | a source left unnamed keeps the name made from its kind and address |
 | `reportPlayback` | optional | nothing is reported to the server |
@@ -1652,6 +1707,23 @@ A host asks once, when a source the viewer left unnamed is saved, and renames it
 It has no version of its own: an older app never asks, so exporting it requires none.
 It is a read, so `doctor` calls it.
 
+### `getFolder(request)`
+
+Optional. Answers what one folder of the source holds, for a source whose videos are kept in
+folders, in the shape [`GET /v1/folders`](#get-v1folders-optional) gives and by its rules:
+
+```jsonc
+// getFolder({}) is the root; getFolder({ folderId: "clips", cursor: "rest" }) the rest of a folder
+{ "folders": [ { "id": "clips", "name": "Clips" } ], "videos": [ { "mediaId": "film-1", "optionId": "2160p", "name": "The Harbour 2160p.mkv" } ] }
+```
+
+A plugin that exports it declares **`browsesFolders: true`** in its manifest, which a host reads
+before the plugin runs, so Browse offers the folders from the first frame.
+`lint` refuses either without the other.
+Each answer is a call of its own under *What bounds one call*.
+A folder that can't be read raises an error, whose sentence the viewer is shown with Retry; `yonto.partial` is dropped here, since the view has nowhere to say it.
+It is a read, so `doctor` opens the root, looks for a first video under it, and fails if that video is no option of the title it names.
+
 ### `reportPlayback(report)` and `setPlayed(change)`
 
 Optional, and both answer nothing: an answer is ignored.
@@ -1927,7 +1999,7 @@ else queued behind it waits, whatever it was for. That is not a property of any 
 
 **A manifest declaring `parallelCalls: n` (contract 37) has its reads answered up to `n` at a time**,
 and a host runs no more than 3 whatever it says (`conformance/parallel-calls.json`).
-The reads are `getCategories`, `getFilters`, `getMediaList`, `getMediaDetail`, `search` and
+The reads are `getCategories`, `getFilters`, `getMediaList`, `getMediaDetail`, `getFolder`, `search` and
 `getRecommendations`, and each one that overlaps another runs in a runtime of its own, so one
 call per runtime still holds and the ceilings below are still per call.
 Every other call runs alone: nothing runs beside a sign-in, a report, a `checkHealth` or a
@@ -2719,6 +2791,11 @@ An older app drops it and runs every call alone, so a plugin that declares it ma
 **Version 38** added a category's `meaning`, which the app words in the viewer's language, as described under `GET /v1/categories`.
 It is a result field, recorded as `getCategories.meaning`, so `lint` accepts a declaration of exactly 38 from any plugin and requires none.
 An older app drops it and shows the category's `name`, so a plugin that sends it may declare 23 and keep its older users.
+
+**Version 39** added folders: `browsesFolders` in the manifest and the `getFolder` export it declares, as described under *`getFolder(request)`*, and a server's `GET /v1/folders`.
+It is a manifest fact recorded as `browsesFolders`, so `lint` accepts a declaration of exactly 39 from a plugin that declares it and requires none.
+An older app drops the key, never calls the export and shows the library alone, so a plugin with a library may keep declaring the version it needs otherwise and keep its older users.
+One that is no use without its folders declares 39, and an older app says it needs an update.
 
 **Without a version of its own**: `yonto.fetch` hands over at most 16 MB of a body,
 refusing more as `RESPONSE_TOO_LARGE`, and `bodyBase64` is asked of the host when first read. Nothing a plugin writes can need either, so a version would gate

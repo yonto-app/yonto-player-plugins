@@ -9,6 +9,8 @@ test('the contract methods are listed in the order doctor calls them', () => {
     'onImageHeadersRefused',
     // After the detail, because that is where its argument comes from.
     'getStream',
+    // Declared by `browsesFolders`, and it reads a detail of its own.
+    'getFolder',
     // Contract 23's exports. Nothing feeds them, and `doctor` never calls the writers.
     'getContinueWatching', 'reportPlayback', 'setPlayed',
     // A read with no version of its own.
@@ -309,4 +311,20 @@ test('an option\'s sound and codec are the contract\'s names within its bounds',
   assert.equal(option({ audio: { channels: 0 } }), false);
   assert.equal(option({ audio: { channels: 33 } }), false);
   assert.equal(option({ audio: { variant: 'imax' } }), false);
+});
+
+test('a folder is two lists, either of them left out, and each entry names what it needs', () => {
+  const folder = (result) => validateResult('getFolder', result).valid;
+  const video = (extra) => folder({ videos: [{ mediaId: 'm', name: 'M.mkv', ...extra }] });
+
+  assert.equal(folder({}), true);
+  assert.equal(folder({ folders: [{ id: 'a/b', name: 'B' }], nextCursor: null }), true);
+  assert.equal(folder({ folders: [{ name: 'B' }] }), false);
+  assert.equal(folder({ videos: [{ mediaId: 'm' }] }), false);
+  assert.equal(folder({ videos: [{ name: 'M.mkv' }] }), false);
+  assert.equal(folder([]), false, 'a bare list says nothing of what its entries are');
+  assert.equal(video({ optionId: 'o', size: 12, modifiedAt: '2026-10-01T08:00:00Z', rating: 'PG' }), true);
+  assert.equal(video({ optionId: '' }), false);
+  assert.equal(video({ size: -1 }), false);
+  assert.equal(video({ modifiedAt: 'yesterday' }), false);
 });
